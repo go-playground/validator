@@ -1036,6 +1036,26 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 			override:    false,
 		},
 		{
+			tag:         "alphaspace",
+			translation: "{0} darf nur alphabetische Zeichen und Leerzeichen enthalten",
+			override:    false,
+		},
+		{
+			tag:         "alphanumspace",
+			translation: "{0} darf nur alphanumerische Zeichen und Leerzeichen enthalten",
+			override:    false,
+		},
+		{
+			tag:         "alphaunicode",
+			translation: "{0} darf nur alphabetische Unicode-Zeichen enthalten",
+			override:    false,
+		},
+		{
+			tag:         "alphanumunicode",
+			translation: "{0} darf nur alphanumerische Unicode-Zeichen enthalten",
+			override:    false,
+		},
+		{
 			tag:         "numeric",
 			translation: "{0} muss eine gültige Zahl sein",
 			override:    false,
@@ -1117,6 +1137,62 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 		{
 			tag:         "containsany",
 			translation: "{0} muss mindestens eines der folgenden Zeichen enthalten: '{1}'",
+			override:    false,
+			customTransFunc: func(ut ut.Translator, fe validator.FieldError) string {
+				t, err := ut.T(fe.Tag(), fe.Field(), fe.Param())
+				if err != nil {
+					log.Printf("warning: error translating FieldError: %#v", fe)
+					return fe.(error).Error()
+				}
+
+				return t
+			},
+		},
+		{
+			tag:         "startswith",
+			translation: "{0} muss mit '{1}' beginnen",
+			override:    false,
+			customTransFunc: func(ut ut.Translator, fe validator.FieldError) string {
+				t, err := ut.T(fe.Tag(), fe.Field(), fe.Param())
+				if err != nil {
+					log.Printf("warning: error translating FieldError: %#v", fe)
+					return fe.(error).Error()
+				}
+
+				return t
+			},
+		},
+		{
+			tag:         "endswith",
+			translation: "{0} muss mit '{1}' enden",
+			override:    false,
+			customTransFunc: func(ut ut.Translator, fe validator.FieldError) string {
+				t, err := ut.T(fe.Tag(), fe.Field(), fe.Param())
+				if err != nil {
+					log.Printf("warning: error translating FieldError: %#v", fe)
+					return fe.(error).Error()
+				}
+
+				return t
+			},
+		},
+		{
+			tag:         "startsnotwith",
+			translation: "{0} darf nicht mit '{1}' beginnen",
+			override:    false,
+			customTransFunc: func(ut ut.Translator, fe validator.FieldError) string {
+				t, err := ut.T(fe.Tag(), fe.Field(), fe.Param())
+				if err != nil {
+					log.Printf("warning: error translating FieldError: %#v", fe)
+					return fe.(error).Error()
+				}
+
+				return t
+			},
+		},
+		{
+			tag:         "endsnotwith",
+			translation: "{0} darf nicht mit '{1}' enden",
 			override:    false,
 			customTransFunc: func(ut ut.Translator, fe validator.FieldError) string {
 				t, err := ut.T(fe.Tag(), fe.Field(), fe.Param())
@@ -1448,6 +1524,26 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 		{
 			tag:         "cve",
 			translation: "{0} muss eine gültige CVE-Kennung sein",
+			override:    false,
+		},
+		{
+			tag:         "urn_rfc2141",
+			translation: "{0} muss eine gültige RFC 2141 URN sein",
+			override:    false,
+		},
+		{
+			tag:         "timezone",
+			translation: "{0} muss eine gültige Zeitzone sein",
+			override:    false,
+		},
+		{
+			tag:         "bcp47_strict_language_tag",
+			translation: "{0} muss ein gültiges BCP 47 Sprach-Tag sein",
+			override:    false,
+		},
+		{
+			tag:         "validateFn",
+			translation: "{0} muss ein gültiges Objekt sein",
 			override:    false,
 		},
 	}
