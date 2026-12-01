@@ -15648,6 +15648,8 @@ func TestMongoDBConnectionStringFormatValidation(t *testing.T) {
 		{"mongodb+srv://localhost:27017?replicaSet", "mongodb_connection_string", false},
 		{"mongodb+srv://localhost/database", "mongodb_connection_string", true},
 		{"mongodb+srv://localhost:27017/database", "mongodb_connection_string", true},
+		{"mongodb://localhost:27017/app2", "mongodb_connection_string", true},
+		{"mongodb://localhost:27017/2024_reports", "mongodb_connection_string", true},
 		{"mongodb+srv://username@localhost", "mongodb_connection_string", false},
 		{"mongodb+srv://username:password@localhost", "mongodb_connection_string", true},
 		{"mongodb+srv://username:password@localhost:27017", "mongodb_connection_string", true},
