@@ -60,10 +60,9 @@ var (
 	defaultCField = &cField{namesEqual: true}
 )
 
-// FilterFunc is the type used to filter fields using
-// StructFiltered(...) function.
-// returning true results in the field being filtered/skipped from
-// validation
+// FilterFunc reports whether to skip a field when validating with StructFiltered
+// or StructFilteredCtx. The namespace uses Go struct field names by default.
+// Use WithStructFilteredTagNames to receive alternate names.
 type FilterFunc func(ns []byte) bool
 
 // CustomTypeFunc allows for overriding or adding custom field type handler functions
@@ -97,6 +96,7 @@ type Validate struct {
 	requiredStructEnabled  bool
 	privateFieldValidation bool
 	omitBlankFieldNames    bool
+	structFilteredTagNames bool
 }
 
 // New returns a new instance of 'validate' with sane defaults.
