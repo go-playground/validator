@@ -14044,6 +14044,12 @@ func Test_hostnameport_validator(t *testing.T) {
 		{"this.domain.com:234", true},
 		{"domain:75000", false},
 		{"missing.port", false},
+		{"localhost:+80", false},
+		{"localhost:-80", false},
+		{":+1234", false},
+		{"localhost:0", false},
+		{"localhost:65535", true},
+		{"localhost:65536", false},
 	}
 	for _, td := range testData {
 		h := Host{Addr: td.data}
