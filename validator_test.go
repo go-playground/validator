@@ -9130,6 +9130,10 @@ func TestHttpUrl(t *testing.T) {
 		{"http://", false},
 		{"http://#invalid", false},
 		{"https://1.1.1.1", true},
+		{"http://:80", false},
+		{"http://:80/path", false},
+		{"http://user:pass@:8080/", false},
+		{"http://[::1]:80/", true},
 	}
 
 	validate := New()
@@ -9204,6 +9208,10 @@ func TestHttpsUrl(t *testing.T) {
 		{"https://", false},
 		{"https://#invalid", false},
 		{"http://1.1.1.1", false},
+		{"https://:443", false},
+		{"https://:443/path", false},
+		{"https://user:pass@:8443/", false},
+		{"https://[::1]:443/", true},
 	}
 
 	validate := New()
