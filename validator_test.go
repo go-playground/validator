@@ -3176,7 +3176,7 @@ func TestUnixDomainSocketExistsValidation(t *testing.T) {
 
 	t.Run("regular_file", func(t *testing.T) {
 		regularFile := "/tmp/test_validator_regular.txt"
-		if err := os.WriteFile(regularFile, []byte("test"), 0644); err != nil {
+		if err := os.WriteFile(regularFile, []byte("test"), 0o644); err != nil {
 			t.Fatalf("Failed to create regular file: %v", err)
 		}
 		defer func() {
@@ -3190,7 +3190,7 @@ func TestUnixDomainSocketExistsValidation(t *testing.T) {
 
 	t.Run("directory", func(t *testing.T) {
 		dirPath := "/tmp/test_validator_dir"
-		if err := os.Mkdir(dirPath, 0755); err != nil && !os.IsExist(err) {
+		if err := os.Mkdir(dirPath, 0o755); err != nil && !os.IsExist(err) {
 			t.Fatalf("Failed to create directory: %v", err)
 		}
 		defer func() {
@@ -3361,7 +3361,7 @@ func TestBadKeyValidation(t *testing.T) {
 
 func TestInterfaceErrValidation(t *testing.T) {
 	var v2 interface{} = 1
-	var v1 = v2
+	v1 := v2
 
 	validate := New()
 	errs := validate.Var(v1, "len=1")
@@ -9539,6 +9539,7 @@ func TestCmyk(t *testing.T) {
 	NotEqual(t, errs, nil)
 	AssertError(t, errs, "", "", "", "", "cmyk")
 }
+
 func TestHsla(t *testing.T) {
 	validate := New()
 
@@ -16502,6 +16503,7 @@ func TestValidateFn(t *testing.T) {
 		Equal(t, fe.Tag(), "validateFn")
 	})
 }
+
 func TestMapStructBasicValidation(t *testing.T) {
 	// Tests basic validation of a map with struct values
 	type Inner struct {
@@ -16519,6 +16521,7 @@ func TestMapStructBasicValidation(t *testing.T) {
 	errs := validate.Struct(obj)
 	NotEqual(t, errs, nil)
 }
+
 func TestMapStructPointerValidation(t *testing.T) {
 	// Tests validation of a map with pointer to struct values
 	type Inner struct {
@@ -16536,6 +16539,7 @@ func TestMapStructPointerValidation(t *testing.T) {
 	errs := validate.Struct(obj)
 	NotEqual(t, errs, nil)
 }
+
 func TestMapStructWithKeyValidationOnly(t *testing.T) {
 	// Tests validation of a map with struct values, focusing on key validation
 	type Inner struct {
@@ -16546,13 +16550,14 @@ func TestMapStructWithKeyValidationOnly(t *testing.T) {
 	}
 	obj := Outer{
 		Things: map[string]Inner{
-			"ab": {Name: "valid"}, //Should fail because key is too short
+			"ab": {Name: "valid"}, // Should fail because key is too short
 		},
 	}
 	validate := New()
 	errs := validate.Struct(obj)
 	NotEqual(t, errs, nil)
 }
+
 func TestMapStructWithKeyAndValueValidation(t *testing.T) {
 	// Tests validation of a map with struct values, validating both keys and values
 	type Inner struct {
@@ -16571,6 +16576,7 @@ func TestMapStructWithKeyAndValueValidation(t *testing.T) {
 	errs := validate.Struct(obj)
 	NotEqual(t, errs, nil)
 }
+
 func TestMapPointerStructWithNilValue(t *testing.T) {
 	// Tests validation of a map with pointer to struct values where value is nil
 	type Inner struct {
@@ -16588,6 +16594,7 @@ func TestMapPointerStructWithNilValue(t *testing.T) {
 	errs := validate.Struct(obj)
 	Equal(t, errs, nil)
 }
+
 func TestThreeLevelNestedStructs(t *testing.T) {
 	// Tests validation of three levels of nested structs with map keys and values
 	type Level3 struct {
@@ -16605,31 +16612,36 @@ func TestThreeLevelNestedStructs(t *testing.T) {
 	validate := New()
 
 	// Valid case: all Level3.Code are exactly 3 chars
-	valid := Level1{Levels: map[string]Level2{
-		"first": {Items: map[string]Level3{
-			"item1": {Code: "abc"},
-			"item2": {Code: "xyz"},
+	valid := Level1{
+		Levels: map[string]Level2{
+			"first": {
+				Items: map[string]Level3{
+					"item1": {Code: "abc"},
+					"item2": {Code: "xyz"},
+				},
+			},
 		},
-		},
-	},
 	}
 
 	errs := validate.Struct(valid)
 	Equal(t, errs, nil)
 
 	// Invalid case: one Level3.Code is wrong length
-	invalid := Level1{Levels: map[string]Level2{
-		"first": {Items: map[string]Level3{
-			"item1": {Code: "abcd"}, // Should fail here because length is 4
-			"item2": {Code: "xyz"},
+	invalid := Level1{
+		Levels: map[string]Level2{
+			"first": {
+				Items: map[string]Level3{
+					"item1": {Code: "abcd"}, // Should fail here because length is 4
+					"item2": {Code: "xyz"},
+				},
+			},
 		},
-		},
-	},
 	}
 
 	errs = validate.Struct(invalid)
 	NotEqual(t, errs, nil)
 }
+
 func TestMapStructFallbackWithKeysOnly(t *testing.T) {
 	// Tests fallback behavior when validating map keys and struct values
 	type Inner struct {
@@ -16717,6 +16729,7 @@ func TestMapSliceValueNoFallback(t *testing.T) {
 	errs = validate.Struct(obj2)
 	NotEqual(t, errs, nil)
 }
+
 func TestMapEmptyStructValueNoError(t *testing.T) {
 	// Tests that empty struct values in maps do not trigger validation errors
 	type Inner struct{} // no validation tags
@@ -16800,6 +16813,7 @@ func TestMapEmptyPointerStructValueNoError(t *testing.T) {
 	errs = validate.Struct(obj2)
 	Equal(t, errs, nil)
 }
+
 func TestOmitZeroWithSlices(t *testing.T) {
 	// Tests the behavior of omitempty and omitzero with slices
 	type OmitEmptyExample struct {
@@ -16860,6 +16874,7 @@ func TestOmitZeroWithSlices(t *testing.T) {
 		Equal(t, err2, nil) // No error
 	})
 }
+
 func TestOmitZeroWithMaps(t *testing.T) {
 	// Tests the behavior of omitempty and omitzero with maps
 	type OmitEmptyExample struct {
@@ -16920,6 +16935,7 @@ func TestOmitZeroWithMaps(t *testing.T) {
 		Equal(t, err2, nil) // No error
 	})
 }
+
 func TestRequiredIfWithNilBytesSlice(t *testing.T) {
 	// Tests the behavior of required_if with nil byte slices
 	type TextOrBytes struct {
@@ -16995,6 +17011,7 @@ func TestRequiredIfWithNilBytesSlice(t *testing.T) {
 		Equal(t, err, nil) // No error - Both fields have values
 	})
 }
+
 func TestRequiredIfWithMaps(t *testing.T) {
 	// Tests the behavior of required_if with maps
 	type TextOrMap struct {
@@ -17070,6 +17087,7 @@ func TestRequiredIfWithMaps(t *testing.T) {
 		Equal(t, err, nil) // No error - Both fields have values
 	})
 }
+
 func TestRequiredIfWithArrays(t *testing.T) {
 	// Tests the behavior of required_if with arrays
 	type TextOrArray struct {
@@ -17664,7 +17682,7 @@ func TestImageFileField(t *testing.T) {
 			t.Fatalf("close writer: %v", err)
 		}
 
-		req := httptest.NewRequest(http.MethodPost, "/upload", &body)
+		req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/upload", &body)
 		req.Header.Set("Content-Type", mw.FormDataContentType())
 		if err := req.ParseMultipartForm(10 << 20); err != nil {
 			t.Fatalf("ParseMultipartForm: %v", err)
@@ -17686,7 +17704,7 @@ func TestImageFileField(t *testing.T) {
 		if err != nil {
 			t.Fatalf("os.Open: %v", err)
 		}
-		defer file.Close()
+		defer func() { _ = file.Close() }()
 
 		if err := validate.Struct(Req{F: file}); err != nil {
 			t.Fatalf("logo.png should be valid, got: %v", err)
@@ -17732,7 +17750,7 @@ func TestImageFileField(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Open: %v", err)
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 
 		got, err := io.ReadAll(f)
 		if err != nil {

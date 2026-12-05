@@ -1883,7 +1883,7 @@ func isImageFile(fl FieldLevel) bool {
 		if err != nil {
 			return false
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 
 		head, ok := readHead(f)
 		return ok && isImageContent(head)
@@ -1904,7 +1904,7 @@ func isImageFile(fl FieldLevel) bool {
 	if err != nil {
 		return false
 	}
-	defer rs.Seek(start, io.SeekStart)
+	defer func() { _, _ = rs.Seek(start, io.SeekStart) }()
 
 	head, ok := readHead(rs)
 	return ok && isImageContent(head)
