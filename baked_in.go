@@ -9,8 +9,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
+	"mime/multipart"
 	"net"
+	"net/http"
 	"net/mail"
 	"net/url"
 	"os"
@@ -162,6 +165,7 @@ var (
 		"startsnotwith":                 startsNotWith,
 		"endsnotwith":                   endsNotWith,
 		"image":                         isImage,
+		"imagefile":                     isImageFile,
 		"mimetype":                      isMIMEType,
 		"isbn":                          isISBN,
 		"isbn10":                        isISBN10,
@@ -378,7 +382,7 @@ func isUnique(fl FieldLevel) bool {
 	param := fl.Param()
 
 	// sentinel used as map key for nil values
-	var nilKey = struct{}{}
+	nilKey := struct{}{}
 
 	switch field.Kind() {
 	case reflect.Slice, reflect.Array:
@@ -766,7 +770,7 @@ func isISBN13(fl FieldLevel) bool {
 		checksum += factor[i%2] * int32(s[i]-'0')
 	}
 
-	return (int32(s[12]-'0'))-((10-(checksum%10))%10) == 0
+	return int32(s[12]-'0')-((10-(checksum%10))%10) == 0
 }
 
 // isISBN10 is the validation function for validating if the field's value is a valid v10 ISBN.
@@ -1834,6 +1838,76 @@ func isMIMEType(fl FieldLevel) bool {
 	}
 
 	return matchesMIMEType(mime, fl.Param())
+}
+
+func isImageContent(head []byte) bool {
+	if len(head) == 0 {
+		return false
+	}
+	switch http.DetectContentType(head) {
+	case "image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp":
+		return true
+	}
+	return false
+}
+
+func readHead(r io.Reader) ([]byte, bool) {
+	buf := make([]byte, 512)
+	n, err := io.ReadFull(r, buf)
+	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
+		return nil, false
+	}
+	return buf[:n], true
+}
+
+// isImageFile is the validation function for validating if the file opened or sending by user is valid image type
+func isImageFile(fl FieldLevel) bool {
+	field := fl.Field()
+
+	if field.Kind() == reflect.Slice {
+		if field.Type().Elem().Kind() != reflect.Uint8 {
+			return false
+		}
+		return isImageContent(field.Bytes())
+	}
+
+	if field.Type() == reflect.TypeFor[multipart.FileHeader]() {
+		if !field.CanAddr() {
+			return false
+		}
+		fh, ok := reflect.TypeAssert[*multipart.FileHeader](field.Addr())
+		if !ok {
+			return false
+		}
+		f, err := fh.Open()
+		if err != nil {
+			return false
+		}
+		defer f.Close()
+
+		head, ok := readHead(f)
+		return ok && isImageContent(head)
+	}
+
+	var rs io.ReadSeeker
+	if field.CanInterface() {
+		rs, _ = reflect.TypeAssert[io.ReadSeeker](field)
+	}
+	if rs == nil && field.CanAddr() && field.Addr().CanInterface() {
+		rs, _ = reflect.TypeAssert[io.ReadSeeker](field.Addr())
+	}
+	if rs == nil {
+		return false
+	}
+
+	start, err := rs.Seek(0, io.SeekCurrent)
+	if err != nil {
+		return false
+	}
+	defer rs.Seek(start, io.SeekStart)
+
+	head, ok := readHead(rs)
+	return ok && isImageContent(head)
 }
 
 // isImage is the validation function for validating if the current field's value contains the path to a valid image file

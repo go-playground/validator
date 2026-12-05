@@ -12,7 +12,11 @@ import (
 	"image"
 	"image/jpeg"
 	"image/png"
+	"io"
+	"mime/multipart"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -17632,4 +17636,132 @@ func TestValidateFnNonErrorInterfaceReturn(t *testing.T) {
 
 	errs := New().Struct(Test{})
 	AssertError(t, errs, "Test.Inner", "Test.Inner", "Inner", "Inner", "validateFn")
+}
+
+func TestImageFileField(t *testing.T) {
+	validate := New()
+
+	logo, err := os.ReadFile("testdata/logo.png")
+	if err != nil {
+		t.Fatalf("failed read testdata/logo.png: %v", err)
+	}
+
+	// simulation upload file on API
+	upload := func(t *testing.T, content []byte) *multipart.FileHeader {
+		t.Helper()
+
+		var body bytes.Buffer
+		mw := multipart.NewWriter(&body)
+
+		part, err := mw.CreateFormFile("avatar", "logo.png")
+		if err != nil {
+			t.Fatalf("CreateFormFile: %v", err)
+		}
+		if _, err := part.Write(content); err != nil {
+			t.Fatalf("write part: %v", err)
+		}
+		if err := mw.Close(); err != nil {
+			t.Fatalf("close writer: %v", err)
+		}
+
+		req := httptest.NewRequest(http.MethodPost, "/upload", &body)
+		req.Header.Set("Content-Type", mw.FormDataContentType())
+		if err := req.ParseMultipartForm(10 << 20); err != nil {
+			t.Fatalf("ParseMultipartForm: %v", err)
+		}
+
+		_, fh, err := req.FormFile("avatar")
+		if err != nil {
+			t.Fatalf("FormFile: %v", err)
+		}
+		return fh
+	}
+
+	t.Run("os.Open logo.png", func(t *testing.T) {
+		type Req struct {
+			F io.ReadSeeker `validate:"imagefile"`
+		}
+
+		file, err := os.Open("testdata/logo.png")
+		if err != nil {
+			t.Fatalf("os.Open: %v", err)
+		}
+		defer file.Close()
+
+		if err := validate.Struct(Req{F: file}); err != nil {
+			t.Fatalf("logo.png should be valid, got: %v", err)
+		}
+
+		got, err := io.ReadAll(file)
+		if err != nil {
+			t.Fatalf("ReadAll: %v", err)
+		}
+		if !bytes.Equal(got, logo) {
+			t.Fatal("reader position changed after validatiion")
+		}
+	})
+
+	t.Run("[]byte", func(t *testing.T) {
+		type Req struct {
+			F []byte `validate:"imagefile"`
+		}
+
+		if err := validate.Struct(Req{F: logo}); err != nil {
+			t.Fatalf("logo.png should be valid, got: %v", err)
+		}
+		if err := validate.Struct(Req{F: []byte("bukan gambar")}); err == nil {
+			t.Fatal("common text should be invalid")
+		}
+		if err := validate.Struct(Req{F: []byte{}}); err == nil {
+			t.Fatal("empty data should be invalid")
+		}
+	})
+
+	t.Run("upload request logo.png", func(t *testing.T) {
+		type Req struct {
+			Avatar *multipart.FileHeader `validate:"required,imagefile"`
+		}
+
+		fh := upload(t, logo)
+
+		if err := validate.Struct(Req{Avatar: fh}); err != nil {
+			t.Fatalf("upload logo.png should be valid, got: %v", err)
+		}
+
+		f, err := fh.Open()
+		if err != nil {
+			t.Fatalf("Open: %v", err)
+		}
+		defer f.Close()
+
+		got, err := io.ReadAll(f)
+		if err != nil {
+			t.Fatalf("ReadAll: %v", err)
+		}
+		if !bytes.Equal(got, logo) {
+			t.Fatal("file value changed after validation")
+		}
+	})
+
+	t.Run("upload fake png", func(t *testing.T) {
+		type Req struct {
+			Avatar *multipart.FileHeader `validate:"required,imagefile"`
+		}
+
+		fh := upload(t, []byte("just text, not png"))
+
+		if err := validate.Struct(Req{Avatar: fh}); err == nil {
+			t.Fatal("file should be invalid although .png")
+		}
+	})
+
+	t.Run("upload not sending file", func(t *testing.T) {
+		type Req struct {
+			Avatar *multipart.FileHeader `validate:"required,imagefile"`
+		}
+
+		if err := validate.Struct(Req{Avatar: nil}); err == nil {
+			t.Fatal("without file should be error because required tag")
+		}
+	})
 }
