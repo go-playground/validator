@@ -15136,8 +15136,9 @@ func TestPostCodeByIso3166Alpha2(t *testing.T) {
 			{"EC1A 1BBjunk", false},
 		},
 		"GI": {
-			{"GI12 3AB", true},
-			{"GI1 1AA", true},
+			{"GX11 1AA", true},
+			{"GX111AA", true},
+			{"GI12 3AB", false},
 			{"12345", false},
 		},
 		"IE": {
@@ -15263,8 +15264,8 @@ func TestPostCodeByIso3166Alpha2Field(t *testing.T) {
 		{"12345", "AL", false},
 		{"EC1A 1BB", "GB", true},
 		{"CF10 1B1H", "GB", false},
-		{"GI12 3AB", "GI", true},
-		{"12345", "GI", false},
+		{"GX11 1AA", "GI", true},
+		{"GX11 1AB", "GI", false},
 		{"H54 RX46", "IE", true},
 		{"D6W E4E2", "IE", true},
 		{"12345", "IE", false},
