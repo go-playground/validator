@@ -17633,3 +17633,28 @@ func TestValidateFnNonErrorInterfaceReturn(t *testing.T) {
 	errs := New().Struct(Test{})
 	AssertError(t, errs, "Test.Inner", "Test.Inner", "Inner", "Inner", "validateFn")
 }
+
+func TestRegisterValidationReplacesCachedFunction(t *testing.T) {
+	validate := New()
+
+	type tagged struct {
+		Name string `validate:"mytag"`
+	}
+	type other struct {
+		Name string `validate:"required"`
+	}
+
+	Equal(t, validate.RegisterValidation("mytag", func(FieldLevel) bool { return false }), nil)
+	NotEqual(t, validate.Struct(tagged{Name: "x"}), nil)
+	NotEqual(t, validate.Struct(other{}), nil)
+
+	Equal(t, validate.RegisterValidation("mytag", func(FieldLevel) bool { return true }), nil)
+	Equal(t, validate.Struct(tagged{Name: "x"}), nil)
+	NotEqual(t, validate.Struct(other{}), nil)
+
+	Equal(t, validate.RegisterValidation("mytag", func(FieldLevel) bool { return false }), nil)
+	NotEqual(t, validate.Var("x", "mytag"), nil)
+
+	Equal(t, validate.RegisterValidation("mytag", func(FieldLevel) bool { return true }), nil)
+	Equal(t, validate.Var("x", "mytag"), nil)
+}

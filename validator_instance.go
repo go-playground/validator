@@ -753,6 +753,11 @@ func (v *Validate) registerValidation(tag string, fn FuncCtx, bakedIn bool, nilC
 	if !bakedIn && (ok || strings.ContainsAny(tag, restrictedTagChars)) {
 		panic(fmt.Sprintf(restrictedTagErr, tag))
 	}
+	_, replaced := v.validations[tag]
 	v.validations[tag] = internalValidationFuncWrapper{fn: fn, runValidationOnNil: nilCheckable}
+	if replaced {
+		v.tagCache.m.Store(make(map[string]*cTag))
+		v.structCache.m.Store(make(map[reflect.Type]*cStruct))
+	}
 	return nil
 }
