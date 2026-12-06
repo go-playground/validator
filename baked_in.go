@@ -2104,7 +2104,22 @@ func requireCheckFieldValue(
 ) bool {
 	field, kind, _, found := fl.GetStructFieldOKAdvanced2(fl.Parent(), param)
 	if !found {
-		return defaultNotFoundValue
+		if fl.Top().IsValid() {
+			field, kind, _, found = fl.GetStructFieldOKAdvanced2(fl.Top(), param)
+			if !found && strings.Contains(param, ".") {
+				topType := fl.Top().Type()
+				if topType.Kind() == reflect.Ptr {
+					topType = topType.Elem()
+				}
+				if topName := topType.Name(); topName != "" && strings.HasPrefix(param, topName+".") {
+					strippedParam := strings.TrimPrefix(param, topName+".")
+					field, kind, _, found = fl.GetStructFieldOKAdvanced2(fl.Top(), strippedParam)
+				}
+			}
+		}
+		if !found {
+			return defaultNotFoundValue
+		}
 	}
 
 	switch kind {
