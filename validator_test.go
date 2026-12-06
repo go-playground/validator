@@ -17633,3 +17633,51 @@ func TestValidateFnNonErrorInterfaceReturn(t *testing.T) {
 	errs := New().Struct(Test{})
 	AssertError(t, errs, "Test.Inner", "Test.Inner", "Inner", "Inner", "validateFn")
 }
+
+func TestIssue991(t *testing.T) {
+	type inner991 struct {
+		OtherType int       `validate:"required_if=SomeThing foo"`
+		Timer2    time.Time `validate:"required_if=SomeThing foo"`
+	}
+	type outer991 struct {
+		SomeThing string `validate:"oneof=foo bar"`
+		inner991
+	}
+
+	validate := New()
+	err := validate.Struct(outer991{SomeThing: "foo"})
+	if err == nil {
+		t.Fatalf("Expected validation errors for OtherType and Timer2, but got none.")
+	}
+
+	errs, ok := err.(ValidationErrors)
+	if !ok {
+		t.Fatalf("Expected ValidationErrors, but got %T", err)
+	}
+
+	got := make(map[string]bool)
+	for _, fe := range errs {
+		got[fe.Field()] = true
+	}
+
+	expected := map[string]bool{
+		"OtherType": true,
+		"Timer2":    true,
+	}
+
+	for field, expectedPresent := range expected {
+		if got[field] != expectedPresent {
+			t.Errorf("Field %s: expected %v, got %v", field, expectedPresent, got[field])
+		}
+	}
+
+	// Pointer to outer struct should behave identically
+	if errPtr := validate.Struct(&outer991{SomeThing: "foo"}); errPtr == nil {
+		t.Fatalf("Expected validation errors for pointer outer struct, got nil")
+	}
+
+	// When condition does not match, embedded fields are not required
+	if errBar := validate.Struct(outer991{SomeThing: "bar"}); errBar != nil {
+		t.Fatalf("Expected no validation error when SomeThing=bar, got: %v", errBar)
+	}
+}
