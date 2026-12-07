@@ -17639,9 +17639,6 @@ type selfReferentialValuer struct{}
 func (selfReferentialValuer) ValidatorValue() any { return selfReferentialValuer{} }
 
 func TestSelfReferentialValueTermination(t *testing.T) {
-	// Pointer, interface and Valuer indirections that form a cycle must not
-	// loop forever; extraction terminates with the innermost value reached.
-
 	validate := New()
 
 	// An interface holding a pointer back to itself.
@@ -17652,11 +17649,7 @@ func TestSelfReferentialValueTermination(t *testing.T) {
 	x = &x
 	Equal(t, validate.Struct(testStruct{F: x}), nil)
 
-	// A self-referential pointer type. The chain of indirections has no
-	// concrete bottom type, so the value is treated as untypable and
-	// required fails the same way it does for a value whose type cannot
-	// be resolved; the point of the regression test is that the call
-	// returns at all instead of looping forever.
+	// A self-referential pointer type has no concrete bottom type, so required fails.
 	type P *P
 	var p P
 	p = &p
