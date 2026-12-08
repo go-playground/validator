@@ -62,7 +62,7 @@ var postCodePatternDict = map[string]string{
 	"EE": `^\d{5}$`,
 	"FO": `^\d{3}$`,
 	"GE": `^\d{4}$`,
-	"GI": `^GI\d{1,2}[ ]?\d[A-Z]{2}$`,
+	"GI": `^GX11[ ]?1AA$`,
 	"GR": `^\d{3}[ ]?\d{2}$`,
 	"GL": `^39\d{2}$`,
 	"GT": `^\d{5}$`,
