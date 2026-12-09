@@ -10803,6 +10803,71 @@ func TestTranslationErrors(t *testing.T) {
 	Equal(t, err.Error(), "error: conflicting key 'required' rule 'Unknown' with text '{0} is a required field' for locale 'en', value being ignored")
 }
 
+func TestStructFilteredTagNames(t *testing.T) {
+	type Address struct {
+		PostCode string `json:"postal_code,omitempty" validate:"present"`
+		Country  string `json:"country" validate:"required"`
+	}
+	type Patch struct {
+		Addresses []Address `json:"addresses" validate:"dive"`
+		Inline    struct {
+			Reference string `json:"reference" validate:"required"`
+		} `json:"-"`
+	}
+
+	input := Patch{Addresses: []Address{{}}}
+	newValidator := func(options ...Option) *Validate {
+		validate := New(options...)
+		validate.RegisterTagNameFunc(func(field reflect.StructField) string {
+			name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+			if name == "-" {
+				return ""
+			}
+			return name
+		})
+		validate.RegisterAlias("present", "required")
+		return validate
+	}
+
+	t.Run("alternate names", func(t *testing.T) {
+		validate := newValidator(WithTagNameFuncBlankOmit(), WithStructFilteredTagNames())
+		err := validate.StructFilteredCtx(context.Background(), input, func(ns []byte) bool {
+			switch string(ns) {
+			case "Patch.addresses", "Patch.addresses[0].postal_code", "Patch", "Patch.reference":
+				return false
+			default:
+				return true
+			}
+		})
+
+		errs, ok := err.(ValidationErrors)
+		if !ok || len(errs) != 2 {
+			t.Fatalf("expected two validation errors, got %v", err)
+		}
+		AssertError(t, errs, "Patch.addresses[0].postal_code", "Patch.Addresses[0].PostCode", "postal_code", "PostCode", "present")
+		AssertError(t, errs, "Patch.reference", "Patch.Inline.Reference", "reference", "Reference", "required")
+		Equal(t, errs[0].ActualTag(), "required")
+	})
+
+	t.Run("default names", func(t *testing.T) {
+		validate := newValidator(WithTagNameFuncBlankOmit())
+		err := validate.StructFiltered(input, func(ns []byte) bool {
+			switch string(ns) {
+			case "Patch.Addresses", "Patch.Addresses[0].PostCode":
+				return false
+			default:
+				return true
+			}
+		})
+
+		errs, ok := err.(ValidationErrors)
+		if !ok || len(errs) != 1 {
+			t.Fatalf("expected one validation error, got %v", err)
+		}
+		AssertError(t, errs, "Patch.addresses[0].postal_code", "Patch.Addresses[0].PostCode", "postal_code", "PostCode", "present")
+	})
+}
+
 func TestStructFiltered(t *testing.T) {
 	p1 := func(ns []byte) bool {
 		if bytes.HasSuffix(ns, []byte("NoTag")) || bytes.HasSuffix(ns, []byte("Required")) {
