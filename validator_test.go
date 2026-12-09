@@ -17382,6 +17382,55 @@ func TestBCP47StrictDuplicateVariants(t *testing.T) {
 	}
 }
 
+func TestBCP47StrictMultipleExtensions(t *testing.T) {
+	validate := New()
+
+	valid := []string{
+		"en-a-bbb",
+		"en-a-bb-c-dd",
+		"en-a-bb-c-dd-e-ff",
+		"en-a-bbb-b-ccc",
+		"en-b-ccc-a-bbb",
+		"en-a-bbb-b-ccc-c-ddd",
+		"en-A-bbb-B-ccc",
+		"en-0-ab-1-cd-z-ef",
+		"en-0-ab-a-cd-1-ef-z-gh",
+		"en-u-ca-gregory-t-ja",
+		"de-DE-t-en-u-co-phonebk",
+		"en-t-d0-ascii-u-ca-gregory",
+		"en-x-a",
+		"en-a-bbb-x-a-ccc",
+		"en-a-bbb-b-ccc-x-a-b",
+		"en-a-bbb-xa-cd-b-ef",
+	}
+	for _, value := range valid {
+		t.Run("valid/"+value, func(t *testing.T) {
+			if err := validate.Var(value, "bcp47_strict_language_tag"); err != nil {
+				t.Errorf("valid tag rejected: %s: %v", value, err)
+			}
+		})
+	}
+
+	invalid := []string{
+		"en-a-bbb-a-ccc",
+		"en-a-bbb-A-ccc",
+		"en-a-bbb-b-ccc-a-ddd",
+		"en-0-ab-0-cd",
+		"en-u-ca-gregory-u-nu-latn",
+		"en-a-bbb-t-1234",
+		"en-t-1234-a-bbb",
+		"en-a-bbb-u-ca-gregory-ca-buddhist",
+		"en-a-bbb-x-",
+	}
+	for _, value := range invalid {
+		t.Run("invalid/"+value, func(t *testing.T) {
+			if err := validate.Var(value, "bcp47_strict_language_tag"); err == nil {
+				t.Errorf("invalid tag accepted: %s", value)
+			}
+		})
+	}
+}
+
 func TestRequiredIfFloat64FieldValidation(t *testing.T) {
 	type Test struct {
 		Price float64

@@ -3438,10 +3438,42 @@ func isBCP47StrictLanguageTag(fl FieldLevel) bool {
 		}
 	}
 
+	//  extension     = singleton 1*("-" (2*8alphanum))
+	//  RFC 5646 section 2.2.6: each singleton MUST appear at most once per tag.
+	//  Group 6 excludes private-use (-x-...) and only matches 1-char singletons
+	//  followed by 2..8-char subtags, so "-<char>-" uniquely marks the next extension.
 	if extension != "" {
-		_, err := language.ParseExtension(extension)
-		if err != nil {
-			return false
+		var seen uint64
+		start := 0
+		for i := 1; i <= len(extension); i++ {
+			if i < len(extension) && !(extension[i] == '-' && i+2 < len(extension) && extension[i+2] == '-') {
+				continue
+			}
+
+			ext := extension[start:i]
+			singleton := ext[0]
+			var shift byte
+			switch {
+			case singleton >= '0' && singleton <= '9':
+				shift = singleton - '0'
+			case singleton >= 'a' && singleton <= 'z':
+				shift = 10 + singleton - 'a'
+			default:
+				// Unreachable for bcp47LanguageTagRe group 6; kept defensively.
+				return false
+			}
+			bit := uint64(1) << shift
+			if seen&bit != 0 {
+				return false
+			}
+			seen |= bit
+
+			// Validate extension-specific rules (e.g., RFC 6067 'u' / RFC 6497 't').
+			if _, err := language.ParseExtension(ext); err != nil {
+				return false
+			}
+
+			start = i + 1
 		}
 	}
 
