@@ -17637,3 +17637,28 @@ func TestValidateFnNonErrorInterfaceReturn(t *testing.T) {
 	errs := New().Struct(Test{})
 	AssertError(t, errs, "Test.Inner", "Test.Inner", "Inner", "Inner", "validateFn")
 }
+
+type selfReferentialValuer struct{}
+
+func (selfReferentialValuer) ValidatorValue() any { return selfReferentialValuer{} }
+
+func TestSelfReferentialValueTermination(t *testing.T) {
+	validate := New()
+
+	// An interface holding a pointer back to itself.
+	type testStruct struct {
+		F any
+	}
+	var x any
+	x = &x
+	Equal(t, validate.Struct(testStruct{F: x}), nil)
+
+	// A self-referential pointer type has no concrete bottom type, so required fails.
+	type P *P
+	var p P
+	p = &p
+	AssertError(t, validate.Var(p, "required"), "", "", "", "", "required")
+
+	// A Valuer returning a value of its own type.
+	Equal(t, validate.Var(selfReferentialValuer{}, "required"), nil)
+}

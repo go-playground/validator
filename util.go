@@ -20,7 +20,14 @@ type Valuer interface {
 // It will dive into pointers, customTypes and return you the
 // underlying value and it's kind.
 func (v *validate) extractTypeInternal(current reflect.Value, nullable bool) (reflect.Value, reflect.Kind, bool) {
+	// Bound the indirections so a self-referential value cannot loop forever.
+	const maxIndirections = 100
+	depth := 0
 BEGIN:
+	if depth == maxIndirections {
+		return current, current.Kind(), nullable
+	}
+	depth++
 	switch current.Kind() {
 	case reflect.Ptr:
 
