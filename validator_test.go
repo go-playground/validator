@@ -4699,6 +4699,9 @@ func TestULIDRangeValidation(t *testing.T) {
 		{"7" + strings.Repeat("Z", 24) + "L", false},
 		{"7" + strings.Repeat("Z", 24) + "O", false},
 		{"7" + strings.Repeat("Z", 24) + "U", false},
+		// Unicode simple folding maps the Kelvin sign and long s to ASCII letters.
+		{"7" + strings.Repeat("Z", 24) + "\u212A", false},
+		{"7" + strings.Repeat("Z", 24) + "\u017F", false},
 		{"", false},
 	}
 
