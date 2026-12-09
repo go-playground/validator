@@ -174,6 +174,14 @@ so the above will become excludesall=0x2C.
 		Field `validate:"excludesall=0x2C"` // GOOD! Use the UTF-8 hex representation.
 	}
 
+The same escape can be used inside a quoted oneof option:
+
+	type Test struct {
+		Status string `validate:"oneof=active 'inactive0x2Cactive'"`
+	}
+
+This accepts either "active" or "inactive,active".
+
 Pipe ("|") is the 'or' validation tags deparator. If you wish to
 have a pipe included within the parameter i.e. excludesall=| you will need to
 use the UTF-8 hex representation 0x7C, which is replaced in the code as a pipe,
