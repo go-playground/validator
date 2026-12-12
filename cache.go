@@ -168,8 +168,35 @@ func (v *Validate) extractStructCache(current reflect.Value, sName string) *cStr
 			namesEqual: fld.Name == customName,
 		})
 	}
+	if v.hasTagNameFunc && len(rules) > 0 {
+		v.applyAltNameRules(cs.fields, rules)
+	}
 	v.structCache.Set(typ, cs)
 	return cs
+}
+
+func (v *Validate) applyAltNameRules(fields []*cField, rules map[string]string) {
+	// An alternate name must be unique and must not match a Go field name.
+	counts := make(map[string]int, len(fields))
+	for _, field := range fields {
+		counts[field.name]++
+		counts[field.altName]++
+	}
+
+	for _, field := range fields {
+		name := field.altName
+		if name == "" || counts[name] != 1 || field.cTags.hasTag {
+			continue
+		}
+		if _, ok := rules[field.name]; ok {
+			continue
+		}
+		tag := rules[name]
+		if tag == "" || tag == skipValidationTag {
+			continue
+		}
+		field.cTags, _ = v.parseFieldTagsRecursive(tag, field.name, "", false)
+	}
 }
 
 func (v *Validate) parseFieldTagsRecursive(tag string, fieldName string, alias string, hasAlias bool) (firstCtag *cTag, current *cTag) {

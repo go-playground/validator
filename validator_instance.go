@@ -275,8 +275,11 @@ func (v *Validate) RegisterStructValidationCtx(fn StructLevelFuncCtx, types ...i
 	}
 }
 
-// RegisterStructValidationMapRules registers validate map rules.
-// Be aware that map validation rules supersede those defined on a/the struct if present.
+// RegisterStructValidationMapRules registers validation rules by Go field name.
+// These rules override validation tags on the struct.
+// For fields without either, a rule can also use a unique, non-empty alternate
+// name from RegisterTagNameFunc that is not a Go field name. Use the Go field
+// name to skip validation with "-".
 //
 // NOTE: this method is not thread-safe it is intended that these all be registered prior to any validation
 func (v *Validate) RegisterStructValidationMapRules(rules map[string]string, types ...interface{}) {
