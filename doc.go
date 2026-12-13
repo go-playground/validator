@@ -704,19 +704,15 @@ relative to the top level struct.
 
 # Field Greater Than Another Field
 
-Only valid for Numbers, time.Duration and time.Time types, this will validate
-the field value against another fields value either within a struct or passed in
-field. usage examples are for validation of a Start and End date:
+Use gtfield to compare numbers, time.Duration values or time.Time values.
+For example, to require End to be after Start, use these struct fields:
 
-Example #1:
+	Start time.Time
+	End   time.Time `validate:"gtfield=Start"`
 
-	// Validation on End field using:
-	validate.Struct Usage(gtfield=Start)
+With VarWithValue, pass the field being validated first:
 
-Example #2:
-
-	// Validating by field:
-	validate.VarWithValue(start, end, "gtfield")
+	validate.VarWithValue(end, start, "gtfield")
 
 # Field Greater Than Another Relative Field
 
@@ -727,19 +723,15 @@ relative to the top level struct.
 
 # Field Greater Than or Equal To Another Field
 
-Only valid for Numbers, time.Duration and time.Time types, this will validate
-the field value against another fields value either within a struct or passed in
-field. usage examples are for validation of a Start and End date:
+Use gtefield to compare numbers, time.Duration values or time.Time values.
+For example, to require End to be at or after Start, use these struct fields:
 
-Example #1:
+	Start time.Time
+	End   time.Time `validate:"gtefield=Start"`
 
-	// Validation on End field using:
-	validate.Struct Usage(gtefield=Start)
+With VarWithValue, pass the field being validated first:
 
-Example #2:
-
-	// Validating by field:
-	validate.VarWithValue(start, end, "gtefield")
+	validate.VarWithValue(end, start, "gtefield")
 
 # Field Greater Than or Equal To Another Relative Field
 
@@ -750,18 +742,14 @@ to the top level struct.
 
 # Less Than Another Field
 
-Only valid for Numbers, time.Duration and time.Time types, this will validate
-the field value against another fields value either within a struct or passed in
-field. usage examples are for validation of a Start and End date:
+Use ltfield to compare numbers, time.Duration values or time.Time values.
+For example, to require Start to be before End, use these struct fields:
 
-Example #1:
+	Start time.Time `validate:"ltfield=End"`
+	End   time.Time
 
-	// Validation on End field using:
-	validate.Struct Usage(ltfield=Start)
+With VarWithValue, pass the field being validated first:
 
-Example #2:
-
-	// Validating by field:
 	validate.VarWithValue(start, end, "ltfield")
 
 # Less Than Another Relative Field
@@ -773,18 +761,14 @@ to the top level struct.
 
 # Less Than or Equal To Another Field
 
-Only valid for Numbers, time.Duration and time.Time types, this will validate
-the field value against another fields value either within a struct or passed in
-field. usage examples are for validation of a Start and End date:
+Use ltefield to compare numbers, time.Duration values or time.Time values.
+For example, to require Start to be at or before End, use these struct fields:
 
-Example #1:
+	Start time.Time `validate:"ltefield=End"`
+	End   time.Time
 
-	// Validation on End field using:
-	validate.Struct Usage(ltefield=Start)
+With VarWithValue, pass the field being validated first:
 
-Example #2:
-
-	// Validating by field:
 	validate.VarWithValue(start, end, "ltefield")
 
 # Less Than or Equal To Another Relative Field
