@@ -311,7 +311,8 @@ OUTER:
 				var pv string
 				reusableCF := &cField{}
 
-				for _, key := range current.MapKeys() {
+				for iter := current.MapRange(); iter.Next(); {
+					key := iter.Key()
 					pv = mapKeyString(key)
 
 					v.misc = append(v.misc[0:0], cf.name...)
@@ -336,10 +337,10 @@ OUTER:
 						v.traverseField(ctx, parent, key, ns, structNs, reusableCF, ct.keys)
 						// can be nil when just keys being validated
 						if ct.next != nil {
-							v.traverseField(ctx, parent, current.MapIndex(key), ns, structNs, reusableCF, ct.next)
+							v.traverseField(ctx, parent, iter.Value(), ns, structNs, reusableCF, ct.next)
 						} else {
 							// Struct fallback when map values are structs
-							val := current.MapIndex(key)
+							val := iter.Value()
 							switch val.Kind() {
 							case reflect.Ptr:
 								if val.Elem().Kind() == reflect.Struct {
@@ -351,7 +352,7 @@ OUTER:
 							}
 						}
 					} else {
-						v.traverseField(ctx, parent, current.MapIndex(key), ns, structNs, reusableCF, ct)
+						v.traverseField(ctx, parent, iter.Value(), ns, structNs, reusableCF, ct)
 					}
 				}
 

@@ -12,6 +12,7 @@ import (
 	"image"
 	"image/jpeg"
 	"image/png"
+	"math"
 	"net"
 	"os"
 	"path/filepath"
@@ -17823,6 +17824,9 @@ func TestDiveMapKeyNamespace(t *testing.T) {
 	errs = validate.Var(map[float64]string{1.5: ""}, "dive,required")
 	AssertError(t, errs, "[1.5]", "[1.5]", "[1.5]", "[1.5]", "required")
 
+	errs = validate.Var(map[any]string{1: ""}, "dive,required")
+	AssertError(t, errs, "[1]", "[1]", "[1]", "[1]", "required")
+
 	type Inner struct {
 		M map[stringerMapKey]string `validate:"dive,required" json:"m"`
 		N map[string]string         `validate:"dive,required" json:"n"`
@@ -17857,4 +17861,15 @@ func TestMapKeyString(t *testing.T) {
 		key := reflect.ValueOf(k)
 		Equal(t, mapKeyString(key), fmt.Sprintf("%v", key))
 	}
+}
+
+func TestDiveMapNaNKey(t *testing.T) {
+	// A NaN key is unequal to itself, so its value is only reachable by iterating the map.
+	validate := New()
+
+	errs := validate.Var(map[float64]string{math.NaN(): "x"}, "dive,required")
+	Equal(t, errs, nil)
+
+	errs = validate.Var(map[float64]string{math.NaN(): ""}, "dive,required")
+	AssertError(t, errs, "[NaN]", "[NaN]", "[NaN]", "[NaN]", "required")
 }
