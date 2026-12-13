@@ -19,6 +19,7 @@ import (
 	"reflect"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -17872,4 +17873,71 @@ func TestDiveMapNaNKey(t *testing.T) {
 
 	errs = validate.Var(map[float64]string{math.NaN(): ""}, "dive,required")
 	AssertError(t, errs, "[NaN]", "[NaN]", "[NaN]", "[NaN]", "required")
+}
+
+func TestStructPartialExceptReuseFieldSet(t *testing.T) {
+	// The include/exclude set is reused across calls, so a field named in one call must
+	// not carry over into the next, whichever of StructPartial and StructExcept made it.
+	type Test struct {
+		A string `validate:"required"`
+		B string `validate:"required"`
+		C string `validate:"required"`
+	}
+
+	validate := New()
+	tst := &Test{}
+
+	for i := 0; i < 20; i++ {
+		got := errTagsByNamespace(t, validate.StructPartial(tst, "A", "B", "C"))
+		Equal(t, len(got), 3)
+
+		got = errTagsByNamespace(t, validate.StructPartial(tst, "A"))
+		Equal(t, got, map[string]string{"Test.A": "required"})
+
+		got = errTagsByNamespace(t, validate.StructExcept(tst, "B"))
+		Equal(t, got, map[string]string{"Test.A": "required", "Test.C": "required"})
+
+		got = errTagsByNamespace(t, validate.StructExcept(tst))
+		Equal(t, len(got), 3)
+
+		got = errTagsByNamespace(t, validate.StructPartial(tst, "C"))
+		Equal(t, got, map[string]string{"Test.C": "required"})
+	}
+}
+
+func TestOneOfParamCacheConcurrentFirstUse(t *testing.T) {
+	// Params are parsed and cached on first use; many goroutines seeing new params at
+	// once must each get the right values. Run with -race.
+	validate := New()
+
+	var wg sync.WaitGroup
+	failures := make(chan string, 64)
+	for g := 0; g < 8; g++ {
+		wg.Add(1)
+		go func(g int) {
+			defer wg.Done()
+			for i := 0; i < 50; i++ {
+				// shared across goroutines for the same i, distinct across i
+				val := fmt.Sprintf("concurrent-first-use-%d", i)
+				tag := "oneof=" + val + " 'other value'"
+				if err := validate.Var(val, tag); err != nil {
+					failures <- fmt.Sprintf("goroutine %d: %q rejected by %q: %v", g, val, tag, err)
+					return
+				}
+				if err := validate.Var("other value", tag); err != nil {
+					failures <- fmt.Sprintf("goroutine %d: quoted value rejected by %q: %v", g, tag, err)
+					return
+				}
+				if err := validate.Var("nope", tag); err == nil {
+					failures <- fmt.Sprintf("goroutine %d: %q accepted by %q", g, "nope", tag)
+					return
+				}
+			}
+		}(g)
+	}
+	wg.Wait()
+	close(failures)
+	for f := range failures {
+		t.Error(f)
+	}
 }
