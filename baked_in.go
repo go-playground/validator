@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 	"unicode/utf8"
@@ -269,8 +270,11 @@ var (
 )
 
 var (
-	oneofValsCache       = map[string][]string{}
-	oneofValsCacheRWLock = sync.RWMutex{}
+	// oneofValsCache is a copy-on-write map of params to their parsed values, like the
+	// tag and struct caches: reads load it without locking, so concurrent validations
+	// do not contend on it, and it is only copied the first time a param is seen.
+	oneofValsCache   atomic.Pointer[map[string][]string]
+	oneofValsCacheMu sync.Mutex
 
 	// BCP47 language tag
 	// according to https://www.rfc-editor.org/rfc/bcp/bcp47.txt
@@ -301,18 +305,29 @@ var (
 )
 
 func parseOneOfParam2(s string) []string {
-	oneofValsCacheRWLock.RLock()
-	vals, ok := oneofValsCache[s]
-	oneofValsCacheRWLock.RUnlock()
-	if !ok {
-		oneofValsCacheRWLock.Lock()
-		vals = splitParamsRegex().FindAllString(s, -1)
-		for i := 0; i < len(vals); i++ {
-			vals[i] = strings.ReplaceAll(vals[i], "'", "")
+	if m := oneofValsCache.Load(); m != nil {
+		if vals, ok := (*m)[s]; ok {
+			return vals
 		}
-		oneofValsCache[s] = vals
-		oneofValsCacheRWLock.Unlock()
 	}
+
+	vals := splitParamsRegex().FindAllString(s, -1)
+	for i := 0; i < len(vals); i++ {
+		vals[i] = strings.ReplaceAll(vals[i], "'", "")
+	}
+
+	oneofValsCacheMu.Lock()
+	defer oneofValsCacheMu.Unlock()
+	var old map[string][]string
+	if p := oneofValsCache.Load(); p != nil {
+		old = *p
+	}
+	m := make(map[string][]string, len(old)+1)
+	for k, v := range old {
+		m[k] = v
+	}
+	m[s] = vals
+	oneofValsCache.Store(&m)
 	return vals
 }
 
