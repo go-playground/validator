@@ -64,7 +64,7 @@ BEGIN:
 	default:
 
 		if current.CanInterface() {
-			if v, ok := current.Interface().(Valuer); ok {
+			if v, ok := asValuer(current); ok {
 				current = reflect.ValueOf(v.ValidatorValue())
 				goto BEGIN
 			}
@@ -79,6 +79,19 @@ BEGIN:
 
 		return current, current.Kind(), nullable
 	}
+}
+
+// asValuer is current.Interface().(Valuer) without the heap copy Interface makes of
+// addressable values, such as the fields of a struct passed by pointer, which would
+// otherwise happen for every field validated. current must satisfy CanInterface.
+func asValuer(current reflect.Value) (Valuer, bool) {
+	if current.CanAddr() {
+		// only copies the value when the assertion succeeds
+		return reflect.TypeAssert[Valuer](current)
+	}
+	// non-addressable values are not copied, and a plain assertion is cheaper here
+	v, ok := current.Interface().(Valuer)
+	return v, ok
 }
 
 // getStructFieldOKInternal traverses a struct to retrieve a specific field denoted by the provided namespace and
