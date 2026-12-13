@@ -104,6 +104,8 @@ func TestTranslations(t *testing.T) {
 		LteFieldString        string    `validate:"ltefield=MaxString"`
 		AlphaString           string    `validate:"alpha"`
 		AlphanumString        string    `validate:"alphanum"`
+		AlphaSpaceString      string    `validate:"alphaspace"`
+		AlphaNumSpaceString   string    `validate:"alphanumspace"`
 		AlphanumUnicodeString string    `validate:"alphanumunicode"`
 		AlphaUnicodeString    string    `validate:"alphaunicode"`
 		NumericString         string    `validate:"numeric"`
@@ -220,6 +222,8 @@ func TestTranslations(t *testing.T) {
 
 	test.AlphaString = "abc3"
 	test.AlphanumString = "abc3!"
+	test.AlphaSpaceString = "A B3"
+	test.AlphaNumSpaceString = "A B3!"
 	test.AlphanumUnicodeString = "abc3啊!"
 	test.AlphaUnicodeString = "abc3啊"
 	test.NumericString = "12E.00"
@@ -469,6 +473,14 @@ func TestTranslations(t *testing.T) {
 		{
 			ns:       "Test.NumericString",
 			expected: "NumericString必须是一个有效的数值",
+		},
+		{
+			ns:       "Test.AlphaSpaceString",
+			expected: "AlphaSpaceString只能包含英文字母和空格",
+		},
+		{
+			ns:       "Test.AlphaNumSpaceString",
+			expected: "AlphaNumSpaceString只能包含英文字母、数字和空格",
 		},
 		{
 			ns:       "Test.AlphaUnicodeString",
