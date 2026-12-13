@@ -312,7 +312,7 @@ OUTER:
 				reusableCF := &cField{}
 
 				for _, key := range current.MapKeys() {
-					pv = fmt.Sprintf("%v", key)
+					pv = mapKeyString(key)
 
 					v.misc = append(v.misc[0:0], cf.name...)
 					v.misc = append(v.misc, '[')
@@ -497,6 +497,23 @@ OUTER:
 			ct = ct.next
 		}
 	}
+}
+
+// mapKeyString returns fmt.Sprintf("%v", key). String and integer keys whose types have no
+// methods, and so cannot implement fmt.Stringer, fmt.Formatter or error, are formatted
+// directly, skipping fmt's allocations.
+func mapKeyString(key reflect.Value) string {
+	if key.NumMethod() == 0 {
+		switch key.Kind() {
+		case reflect.String:
+			return key.String()
+		case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+			return strconv.FormatInt(key.Int(), 10)
+		case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+			return strconv.FormatUint(key.Uint(), 10)
+		}
+	}
+	return fmt.Sprintf("%v", key)
 }
 
 func appendAltName(ns []byte, altName string) string {

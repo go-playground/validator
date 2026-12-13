@@ -17798,3 +17798,63 @@ func TestNilableHoldingZeroValue(t *testing.T) {
 		})
 	})
 }
+
+type stringerMapKey string
+
+func (k stringerMapKey) String() string { return "stringer(" + string(k) + ")" }
+
+type stringerIntMapKey int
+
+func (k stringerIntMapKey) String() string { return fmt.Sprintf("int(%d)", int(k)) }
+
+type methodMapKey string
+
+func (methodMapKey) Unrelated() {}
+
+func TestDiveMapKeyNamespace(t *testing.T) {
+	validate := New()
+
+	errs := validate.Var(map[stringerMapKey]string{"a": ""}, "dive,required")
+	AssertError(t, errs, "[stringer(a)]", "[stringer(a)]", "[stringer(a)]", "[stringer(a)]", "required")
+
+	errs = validate.Var(map[int]string{1000: ""}, "dive,required")
+	AssertError(t, errs, "[1000]", "[1000]", "[1000]", "[1000]", "required")
+
+	errs = validate.Var(map[float64]string{1.5: ""}, "dive,required")
+	AssertError(t, errs, "[1.5]", "[1.5]", "[1.5]", "[1.5]", "required")
+
+	type Inner struct {
+		M map[stringerMapKey]string `validate:"dive,required" json:"m"`
+		N map[string]string         `validate:"dive,required" json:"n"`
+	}
+
+	validate.RegisterTagNameFunc(func(fld reflect.StructField) string {
+		return strings.SplitN(fld.Tag.Get("json"), ",", 2)[0]
+	})
+
+	errs = validate.Struct(Inner{
+		M: map[stringerMapKey]string{"a": ""},
+		N: map[string]string{"b": ""},
+	})
+	AssertError(t, errs, "Inner.m[stringer(a)]", "Inner.M[stringer(a)]", "m[stringer(a)]", "M[stringer(a)]", "required")
+	AssertError(t, errs, "Inner.n[b]", "Inner.N[b]", "n[b]", "N[b]", "required")
+}
+
+func TestMapKeyString(t *testing.T) {
+	type namedString string
+	type namedInt int8
+	type namedUint uint16
+
+	keys := []any{
+		"", "abc", "with space", "\xff\xfe", namedString("named"),
+		0, 7, 99, 100, -1, int64(-1 << 63), int8(-128), int16(300), int32(-7), int64(1 << 40), namedInt(5),
+		uint(0), uint8(255), uint16(65535), uint32(7), ^uint64(0), uintptr(42), namedUint(9),
+		stringerMapKey("s"), stringerIntMapKey(3), methodMapKey("m"),
+		1.5, float32(2.25), true, complex(1, 2), [2]int{1, 2}, struct{ A int }{1},
+	}
+
+	for _, k := range keys {
+		key := reflect.ValueOf(k)
+		Equal(t, mapKeyString(key), fmt.Sprintf("%v", key))
+	}
+}
