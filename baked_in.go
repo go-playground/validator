@@ -2050,7 +2050,8 @@ func hasValue(fl FieldLevel) bool {
 	case reflect.Slice, reflect.Map, reflect.Ptr, reflect.Interface, reflect.Chan, reflect.Func:
 		return !field.IsNil()
 	default:
-		if fl.(*validate).fldIsPointer && getValue(field) != nil {
+		// a value reached through a non-nil pointer or interface is present, even when zero
+		if fl.(*validate).fldIsPointer && field.IsValid() {
 			return true
 		}
 		return field.IsValid() && !field.IsZero()
@@ -2067,9 +2068,6 @@ func hasNotZeroValue(fl FieldLevel) bool {
 	case reflect.Ptr, reflect.Interface, reflect.Chan, reflect.Func:
 		return !field.IsNil()
 	default:
-		if fl.(*validate).fldIsPointer && getValue(field) != nil {
-			return !field.IsZero()
-		}
 		return field.IsValid() && !field.IsZero()
 	}
 }
@@ -2091,7 +2089,8 @@ func requireCheckFieldKind(fl FieldLevel, param string, defaultNotFoundValue boo
 	case reflect.Slice, reflect.Map, reflect.Ptr, reflect.Interface, reflect.Chan, reflect.Func:
 		return field.IsNil()
 	default:
-		if nullable && getValue(field) != nil {
+		// a value reached through a non-nil pointer or interface is present, even when zero
+		if nullable {
 			return false
 		}
 		return field.IsValid() && field.IsZero()

@@ -17686,3 +17686,115 @@ func TestValidateFnNonErrorInterfaceReturn(t *testing.T) {
 	errs := New().Struct(Test{})
 	AssertError(t, errs, "Test.Inner", "Test.Inner", "Inner", "Inner", "validateFn")
 }
+
+// errTagsByNamespace maps each failed field's namespace to its tag, for whole-result comparisons.
+func errTagsByNamespace(t *testing.T, err error) map[string]string {
+	t.Helper()
+	got := map[string]string{}
+	if err == nil {
+		return got
+	}
+	var errs ValidationErrors
+	if !errors.As(err, &errs) {
+		t.Fatalf("expected ValidationErrors, got %T: %v", err, err)
+	}
+	for _, fe := range errs {
+		got[fe.Namespace()] = fe.Tag()
+	}
+	return got
+}
+
+// TestNilableHoldingZeroValue pins how a non-nil pointer, or an interface, holding a zero
+// value is treated: it is present for required, omitempty, omitnil, isdefault and the
+// required_with/excluded_with family, while omitzero looks through it to the zero value.
+func TestNilableHoldingZeroValue(t *testing.T) {
+	type Fields struct {
+		Ptr          *int `validate:"required"`
+		PtrOmitEmpty *int `validate:"omitempty,gt=0"`
+		PtrOmitZero  *int `validate:"omitzero,gt=0"`
+		PtrOmitNil   *int `validate:"omitnil,gt=0"`
+		PtrIsDefault *int `validate:"isdefault"`
+		Any          any  `validate:"required"`
+		AnyOmitEmpty any  `validate:"omitempty,gt=0"`
+		AnyOmitZero  any  `validate:"omitzero,gt=0"`
+		AnyOmitNil   any  `validate:"omitnil,gt=0"`
+		AnyIsDefault any  `validate:"isdefault"`
+	}
+
+	type CrossField struct {
+		Ptr                *int
+		Any                any
+		PtrRequiredWith    string `validate:"required_with=Ptr"`
+		PtrRequiredWithout string `validate:"required_without=Ptr"`
+		PtrExcludedWith    string `validate:"excluded_with=Ptr"`
+		PtrExcludedWithout string `validate:"excluded_without=Ptr"`
+		AnyRequiredWith    string `validate:"required_with=Any"`
+		AnyRequiredWithout string `validate:"required_without=Any"`
+		AnyExcludedWith    string `validate:"excluded_with=Any"`
+		AnyExcludedWithout string `validate:"excluded_without=Any"`
+		PtrRequiredWithAll string `validate:"required_with_all=Ptr Any"`
+		PtrExcludedWithAll string `validate:"excluded_with_all=Ptr Any"`
+		PtrRequiredWoAll   string `validate:"required_without_all=Ptr Any"`
+		PtrExcludedWoAll   string `validate:"excluded_without_all=Ptr Any"`
+		PtrRequiredIf      string `validate:"required_if=Ptr 0"`
+	}
+
+	zero := 0
+	validate := New()
+
+	t.Run("non-nil holding zero", func(t *testing.T) {
+		zeroPtr := &zero
+		got := errTagsByNamespace(t, validate.Struct(&Fields{
+			Ptr: zeroPtr, PtrOmitEmpty: zeroPtr, PtrOmitZero: zeroPtr, PtrOmitNil: zeroPtr, PtrIsDefault: zeroPtr,
+			Any: 0, AnyOmitEmpty: 0, AnyOmitZero: 0, AnyOmitNil: 0, AnyIsDefault: 0,
+		}))
+		Equal(t, got, map[string]string{
+			"Fields.PtrOmitEmpty": "gt",
+			"Fields.PtrOmitNil":   "gt",
+			"Fields.PtrIsDefault": "isdefault",
+			"Fields.AnyOmitEmpty": "gt",
+			"Fields.AnyOmitNil":   "gt",
+			"Fields.AnyIsDefault": "isdefault",
+		})
+	})
+
+	t.Run("nil", func(t *testing.T) {
+		got := errTagsByNamespace(t, validate.Struct(&Fields{}))
+		Equal(t, got, map[string]string{
+			"Fields.Ptr": "required",
+			"Fields.Any": "required",
+		})
+	})
+
+	t.Run("cross field non-nil holding zero", func(t *testing.T) {
+		got := errTagsByNamespace(t, validate.Struct(&CrossField{
+			Ptr: &zero, Any: 0,
+			PtrExcludedWith: "x", PtrExcludedWithout: "x", AnyExcludedWith: "x", AnyExcludedWithout: "x",
+			PtrExcludedWithAll: "x", PtrExcludedWoAll: "x",
+		}))
+		Equal(t, got, map[string]string{
+			"CrossField.PtrRequiredWith":    "required_with",
+			"CrossField.PtrExcludedWith":    "excluded_with",
+			"CrossField.AnyRequiredWith":    "required_with",
+			"CrossField.AnyExcludedWith":    "excluded_with",
+			"CrossField.PtrRequiredWithAll": "required_with_all",
+			"CrossField.PtrExcludedWithAll": "excluded_with_all",
+			"CrossField.PtrRequiredIf":      "required_if",
+		})
+	})
+
+	t.Run("cross field nil", func(t *testing.T) {
+		got := errTagsByNamespace(t, validate.Struct(&CrossField{
+			PtrExcludedWith: "x", PtrExcludedWithout: "x", AnyExcludedWith: "x", AnyExcludedWithout: "x",
+			PtrExcludedWithAll: "x", PtrExcludedWoAll: "x",
+		}))
+		Equal(t, got, map[string]string{
+			"CrossField.PtrRequiredWithout": "required_without",
+			"CrossField.PtrExcludedWithout": "excluded_without",
+			"CrossField.AnyRequiredWithout": "required_without",
+			"CrossField.AnyExcludedWithout": "excluded_without",
+			"CrossField.PtrRequiredWoAll":   "required_without_all",
+			"CrossField.PtrExcludedWoAll":   "excluded_without_all",
+		})
+	})
+}

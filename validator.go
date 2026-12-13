@@ -263,10 +263,6 @@ OUTER:
 				if field.IsNil() {
 					return
 				}
-			default:
-				if v.fldIsPointer && getValue(field) == nil {
-					return
-				}
 			}
 
 			ct = ct.next
