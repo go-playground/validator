@@ -291,6 +291,18 @@ func asIntFromType(t reflect.Type, param string) int64 {
 	}
 }
 
+// asTime returns v, whose type must be convertible to time.Time, as a time.Time.
+// A time.Time is read directly: v.Convert heap-copies addressable values, even when
+// converting a type to itself.
+func asTime(v reflect.Value) time.Time {
+	if v.CanInterface() {
+		if t, ok := reflect.TypeAssert[time.Time](v); ok {
+			return t
+		}
+	}
+	return getValue(v.Convert(timeType)).(time.Time)
+}
+
 // asUint returns the parameter as a uint64
 // or panics if it can't convert
 func asUint(param string) uint64 {
