@@ -3484,14 +3484,22 @@ func isBCP47StrictLanguageTag(fl FieldLevel) bool {
 func isIsoBic2014Format(fl FieldLevel) bool {
 	bicString := fl.Field().String()
 
-	return bic2014Regex().MatchString(bicString)
+	return bic2014Regex().MatchString(bicString) && hasBicCountryCode(bicString)
 }
 
 // isIsoBic2022Format is the validation function for validating if the current field's value is a valid Business Identifier Code (SWIFT code), defined in ISO 9362 2022
 func isIsoBic2022Format(fl FieldLevel) bool {
 	bicString := fl.Field().String()
 
-	return bic2022Regex().MatchString(bicString)
+	return bic2022Regex().MatchString(bicString) && hasBicCountryCode(bicString)
+}
+
+// hasBicCountryCode reports whether characters 5 and 6 of a BIC, which the
+// regexes have already checked to be letters, are an ISO 3166-1 alpha-2
+// country code, as ISO 9362 requires.
+func hasBicCountryCode(bic string) bool {
+	_, ok := iso3166_1_alpha2[strings.ToUpper(bic[4:6])]
+	return ok
 }
 
 // isSemverFormat is the validation function for validating if the current field's value is a valid semver version, defined in Semantic Versioning 2.0.0
