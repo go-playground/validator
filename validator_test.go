@@ -17686,3 +17686,40 @@ func TestValidateFnNonErrorInterfaceReturn(t *testing.T) {
 	errs := New().Struct(Test{})
 	AssertError(t, errs, "Test.Inner", "Test.Inner", "Inner", "Inner", "validateFn")
 }
+
+func TestIssue1218(t *testing.T) {
+	validate := New()
+
+	tests := []struct {
+		param    string
+		expected bool
+	}{
+		{"google-.com", false},
+		{"sub.domain-.com", false},
+		{"example.com-", false},
+		{"example.com-.", false},
+		{"google.com", true},
+		{"a.b.com", true},
+		{"my-host.sub-domain.co.uk.", true},
+		{"test-site-http.test-site", true},
+	}
+
+	for i, test := range tests {
+		errs := validate.Var(test.param, "fqdn")
+
+		if test.expected {
+			if !IsEqual(errs, nil) {
+				t.Fatalf("Index: %d fqdn failed Error: %v", i, errs)
+			}
+		} else {
+			if IsEqual(errs, nil) {
+				t.Fatalf("Index: %d fqdn failed Error: %v", i, errs)
+			} else {
+				val := getError(errs, "", "")
+				if val.Tag() != "fqdn" {
+					t.Fatalf("Index: %d fqdn failed Error: %v", i, errs)
+				}
+			}
+		}
+	}
+}
