@@ -2,7 +2,7 @@ package validator
 
 var iso4217 = map[string]struct{}{
 	"AFN": {}, "EUR": {}, "ALL": {}, "DZD": {}, "USD": {},
-	"AOA": {}, "XCD": {}, "ARS": {}, "AMD": {}, "AWG": {},
+	"AOA": {}, "XCD": {}, "ARS": {}, "AMD": {}, "AWG": {}, "XAD": {},
 	"AUD": {}, "AZN": {}, "BSD": {}, "BHD": {}, "BDT": {},
 	"BBD": {}, "BYN": {}, "BZD": {}, "XOF": {}, "BMD": {},
 	"INR": {}, "BTN": {}, "BOB": {}, "BOV": {}, "BAM": {},
@@ -40,7 +40,7 @@ var iso4217 = map[string]struct{}{
 }
 
 var iso4217_numeric = map[int]struct{}{
-	8: {}, 12: {}, 32: {}, 36: {}, 44: {},
+	8: {}, 12: {}, 32: {}, 36: {}, 44: {}, 396: {},
 	48: {}, 50: {}, 51: {}, 52: {}, 60: {},
 	64: {}, 68: {}, 72: {}, 84: {}, 90: {},
 	96: {}, 104: {}, 108: {}, 116: {}, 124: {},
