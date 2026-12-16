@@ -8179,6 +8179,24 @@ func TestChangeTag(t *testing.T) {
 	AssertError(t, errs, "Test.Name", "Test.Name", "Name", "Name", "len")
 }
 
+func TestChangeTagAfterValidation(t *testing.T) {
+	validate := New()
+
+	type Test struct {
+		Name string `validate:"required" val:"len=4"`
+	}
+
+	// parses and caches the struct with the default tag name
+	NotEqual(t, validate.Struct(&Test{}), nil)
+
+	validate.SetTagName("val")
+
+	// the struct must be parsed again, otherwise the old tag name is still used
+	errs := validate.Struct(&Test{})
+	NotEqual(t, errs, nil)
+	AssertError(t, errs, "Test.Name", "Test.Name", "Name", "Name", "len")
+}
+
 func TestUnexposedStruct(t *testing.T) {
 	validate := New()
 

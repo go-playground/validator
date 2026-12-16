@@ -50,6 +50,14 @@ func (sc *structCache) Set(key reflect.Type, value *cStruct) {
 	sc.m.Store(nm)
 }
 
+// Reset drops every cached struct so the next validation parses it again,
+// e.g. after the tag name changes.
+func (sc *structCache) Reset() {
+	sc.lock.Lock()
+	defer sc.lock.Unlock()
+	sc.m.Store(make(map[reflect.Type]*cStruct))
+}
+
 type tagCache struct {
 	lock sync.Mutex
 	m    atomic.Value // map[string]*cTag

@@ -157,7 +157,12 @@ func New(options ...Option) *Validate {
 
 // SetTagName allows for changing of the default tag name of 'validate'
 func (v *Validate) SetTagName(name string) {
+	if v.tagName == name {
+		return
+	}
+
 	v.tagName = name
+	v.structCache.Reset()
 }
 
 // ValidateMapCtx validates a map using a map of validation rules and allows passing of contextual
