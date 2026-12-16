@@ -15216,6 +15216,15 @@ func TestPostCodeByIso3166Alpha2(t *testing.T) {
 			// not support country
 			{"123456", false},
 		},
+		"KZ": {
+			{"010013", true},
+			{"Z00Y5M7", true},
+			{"L16T0H2", true},
+			{"Z00Y5M", false},
+			{"Z00Y57M", false},
+			{"1234567", false},
+			{"Z00Y5M70", false},
+		},
 		"KR": {
 			// five digits since 2015-08-01, the six digit format was abolished
 			{"06236", true},
@@ -15269,6 +15278,9 @@ func TestPostCodeByIso3166Alpha2Field(t *testing.T) {
 		{"CF10 1B1H", "GB", false},
 		{"GX11 1AA", "GI", true},
 		{"GX11 1AB", "GI", false},
+		{"010013", "KZ", true},
+		{"Z00Y5M7", "KZ", true},
+		{"Z00Y57M", "KZ", false},
 		{"H54 RX46", "IE", true},
 		{"D6W E4E2", "IE", true},
 		{"12345", "IE", false},
