@@ -18118,3 +18118,129 @@ func TestOneOfParamCacheConcurrentDistinctParams(t *testing.T) {
 		}
 	}
 }
+
+// valuerCalls counts the ValidatorValue calls made on the counted types below.
+var valuerCalls int
+
+type countedValuer struct{ pad int }
+
+func (countedValuer) ValidatorValue() any { valuerCalls++; return "inner" }
+
+type countedPtrValuer struct{ pad int }
+
+func (*countedPtrValuer) ValidatorValue() any { valuerCalls++; return "inner" }
+
+type countedTextValuer string
+
+func (countedTextValuer) ValidatorValue() any { valuerCalls++; return "inner" }
+
+type countedMapValuer map[string]string
+
+func (countedMapValuer) ValidatorValue() any { valuerCalls++; return "inner" }
+
+type valuerIn[T any] struct {
+	F T `validate:"probe"`
+}
+
+type valuerInSlice[T any] struct {
+	F []T `validate:"dive,probe"`
+}
+
+type valuerInArray[T any] struct {
+	F [1]T `validate:"dive,probe"`
+}
+
+type valuerInMap[T any] struct {
+	F map[string]T `validate:"dive,probe"`
+}
+
+func TestValuerUsedOnlyWhereImplemented(t *testing.T) {
+	// ValidatorValue is used exactly when the value reached implements Valuer: always for
+	// a value receiver, and only through a pointer for a pointer receiver. Where the value
+	// sits (a field, an element, a map value, an interface) and whether it is addressable
+	// make no difference.
+	validate := New()
+
+	var probed []reflect.Type
+	err := validate.RegisterValidation("probe", func(fl FieldLevel) bool {
+		probed = append(probed, fl.Field().Type())
+		return true
+	})
+	Equal(t, err, nil)
+
+	val, ptr := countedValuer{pad: 1}, countedPtrValuer{pad: 1}
+	text, kv := countedTextValuer("wrapper"), countedMapValuer{"k": "v"}
+
+	cases := []struct {
+		name   string
+		run    func() error
+		called bool
+	}{
+		{"value receiver: field, struct by value", func() error { return validate.Struct(valuerIn[countedValuer]{F: val}) }, true},
+		{"value receiver: field, struct by pointer", func() error { return validate.Struct(&valuerIn[countedValuer]{F: val}) }, true},
+		{"value receiver: pointer field", func() error { return validate.Struct(valuerIn[*countedValuer]{F: &val}) }, true},
+		{"value receiver: slice element", func() error { return validate.Struct(valuerInSlice[countedValuer]{F: []countedValuer{val}}) }, true},
+		{"value receiver: slice of pointers", func() error { return validate.Struct(valuerInSlice[*countedValuer]{F: []*countedValuer{&val}}) }, true},
+		{"value receiver: array element, struct by value", func() error { return validate.Struct(valuerInArray[countedValuer]{F: [1]countedValuer{val}}) }, true},
+		{"value receiver: array element, struct by pointer", func() error { return validate.Struct(&valuerInArray[countedValuer]{F: [1]countedValuer{val}}) }, true},
+		{"value receiver: map value", func() error {
+			return validate.Struct(valuerInMap[countedValuer]{F: map[string]countedValuer{"k": val}})
+		}, true},
+		{"value receiver: interface field", func() error { return validate.Struct(valuerIn[any]{F: val}) }, true},
+		{"value receiver: Var by value", func() error { return validate.Var(val, "probe") }, true},
+		{"value receiver: Var by pointer", func() error { return validate.Var(&val, "probe") }, true},
+
+		{"pointer receiver: field, struct by value", func() error { return validate.Struct(valuerIn[countedPtrValuer]{F: ptr}) }, false},
+		{"pointer receiver: field, struct by pointer", func() error { return validate.Struct(&valuerIn[countedPtrValuer]{F: ptr}) }, false},
+		{"pointer receiver: pointer field", func() error { return validate.Struct(valuerIn[*countedPtrValuer]{F: &ptr}) }, true},
+		{"pointer receiver: slice element", func() error { return validate.Struct(valuerInSlice[countedPtrValuer]{F: []countedPtrValuer{ptr}}) }, false},
+		{"pointer receiver: slice of pointers", func() error { return validate.Struct(valuerInSlice[*countedPtrValuer]{F: []*countedPtrValuer{&ptr}}) }, true},
+		{"pointer receiver: array element, struct by pointer", func() error { return validate.Struct(&valuerInArray[countedPtrValuer]{F: [1]countedPtrValuer{ptr}}) }, false},
+		{"pointer receiver: map value", func() error {
+			return validate.Struct(valuerInMap[countedPtrValuer]{F: map[string]countedPtrValuer{"k": ptr}})
+		}, false},
+		{"pointer receiver: map of pointers", func() error {
+			return validate.Struct(valuerInMap[*countedPtrValuer]{F: map[string]*countedPtrValuer{"k": &ptr}})
+		}, true},
+		{"pointer receiver: interface field holding a value", func() error { return validate.Struct(valuerIn[any]{F: ptr}) }, false},
+		{"pointer receiver: interface field holding a pointer", func() error { return validate.Struct(valuerIn[any]{F: &ptr}) }, true},
+		{"pointer receiver: Var by value", func() error { return validate.Var(ptr, "probe") }, false},
+		{"pointer receiver: Var by pointer", func() error { return validate.Var(&ptr, "probe") }, true},
+
+		{"string type: field, struct by value", func() error { return validate.Struct(valuerIn[countedTextValuer]{F: text}) }, true},
+		{"string type: field, struct by pointer", func() error { return validate.Struct(&valuerIn[countedTextValuer]{F: text}) }, true},
+		{"string type: slice element", func() error { return validate.Struct(valuerInSlice[countedTextValuer]{F: []countedTextValuer{text}}) }, true},
+		{"string type: map value", func() error {
+			return validate.Struct(valuerInMap[countedTextValuer]{F: map[string]countedTextValuer{"k": text}})
+		}, true},
+		{"string type: Var by value", func() error { return validate.Var(text, "probe") }, true},
+
+		{"map type: field, struct by value", func() error { return validate.Struct(valuerIn[countedMapValuer]{F: kv}) }, true},
+		{"map type: field, struct by pointer", func() error { return validate.Struct(&valuerIn[countedMapValuer]{F: kv}) }, true},
+		{"map type: slice element", func() error { return validate.Struct(valuerInSlice[countedMapValuer]{F: []countedMapValuer{kv}}) }, true},
+		{"map type: Var by value", func() error { return validate.Var(kv, "probe") }, true},
+	}
+
+	inner := reflect.TypeOf("")
+	for _, c := range cases {
+		valuerCalls, probed = 0, nil
+		if err := c.run(); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		sawInner := false
+		for _, typ := range probed {
+			sawInner = sawInner || typ == inner
+		}
+		if c.called && (valuerCalls != 1 || len(probed) != 1 || !sawInner) {
+			t.Fatalf("%s: want ValidatorValue used once, got %d calls and validators saw %v", c.name, valuerCalls, probed)
+		}
+		if !c.called && (valuerCalls != 0 || sawInner) {
+			t.Fatalf("%s: want ValidatorValue unused, got %d calls and validators saw %v", c.name, valuerCalls, probed)
+		}
+	}
+
+	// a nil pointer is never asked for its value
+	valuerCalls = 0
+	NotEqual(t, validate.Struct(valuerIn[*countedValuer]{}), nil)
+	Equal(t, valuerCalls, 0)
+}
