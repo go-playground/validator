@@ -18072,3 +18072,49 @@ func TestDiveMapChangedDuringValidation(t *testing.T) {
 		Equal(t, len(errs.(ValidationErrors)), 7)
 	})
 }
+
+func TestOneOfParamCacheConcurrentDistinctParams(t *testing.T) {
+	// Each goroutine adds params that no other goroutine uses, all at the same time.
+	// The cache is copied on every insert, so an insert that copied a stale map would
+	// drop another goroutine's entry: every param must still be cached at the end.
+	const goroutines, perGoroutine = 8, 64
+
+	run := time.Now().UnixNano() // new params on every run, so -count repeats first use
+	first := func(g, i int) string { return fmt.Sprintf("distinct-%d-%d-%d", run, g, i) }
+	param := func(g, i int) string { return first(g, i) + " 'two words'" }
+
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	failures := make(chan string, goroutines)
+	for g := 0; g < goroutines; g++ {
+		wg.Add(1)
+		go func(g int) {
+			defer wg.Done()
+			<-start
+			for i := 0; i < perGoroutine; i++ {
+				vals := parseOneOfParam2(param(g, i))
+				if len(vals) != 2 || vals[0] != first(g, i) || vals[1] != "two words" {
+					failures <- fmt.Sprintf("goroutine %d: %q parsed as %q", g, param(g, i), vals)
+					return
+				}
+			}
+		}(g)
+	}
+	close(start)
+	wg.Wait()
+	close(failures)
+	for f := range failures {
+		t.Error(f)
+	}
+
+	cached := *oneofValsCache.Load()
+	for g := 0; g < goroutines; g++ {
+		for i := 0; i < perGoroutine; i++ {
+			vals, ok := cached[param(g, i)]
+			if !ok {
+				t.Fatalf("param %d of goroutine %d was dropped from the cache", i, g)
+			}
+			Equal(t, vals, []string{first(g, i), "two words"})
+		}
+	}
+}
