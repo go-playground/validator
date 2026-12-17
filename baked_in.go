@@ -2928,7 +2928,7 @@ func isIP6Addr(fl FieldLevel) bool {
 	val := fl.Field().String()
 
 	if idx := strings.LastIndex(val, ":"); idx != -1 {
-		if idx != 0 && val[idx-1:idx] == "]" {
+		if idx >= 2 && val[idx-1:idx] == "]" {
 			val = val[1 : idx-1]
 		}
 	}
