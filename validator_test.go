@@ -17941,3 +17941,134 @@ func TestOneOfParamCacheConcurrentFirstUse(t *testing.T) {
 		t.Error(f)
 	}
 }
+
+func TestDiveMapChangedDuringValidation(t *testing.T) {
+	// A dive walks a map as a range statement would. These cases pin what that means
+	// when a validator changes the map it is being run over.
+	newMap := func(n int) map[string]string {
+		m := make(map[string]string, n)
+		for i := 0; i < n; i++ {
+			k := fmt.Sprintf("k%02d", i)
+			m[k] = k
+		}
+		return m
+	}
+
+	t.Run("entries removed before they are reached are skipped", func(t *testing.T) {
+		validate := New()
+		m := newMap(64)
+		seen := map[string]int{}
+		removed := map[string]bool{}
+		err := validate.RegisterValidation("prune", func(fl FieldLevel) bool {
+			current := fl.Field().String()
+			seen[current]++
+			if len(removed) == 0 {
+				for k := range m {
+					if k != current && len(removed) < 32 {
+						removed[k] = true
+						delete(m, k)
+					}
+				}
+			}
+			return true
+		})
+		Equal(t, err, nil)
+
+		Equal(t, validate.Var(m, "dive,required,prune"), nil)
+		Equal(t, len(m), 32)
+		Equal(t, len(seen), 32)
+		for k, n := range seen {
+			if n != 1 || removed[k] {
+				t.Fatalf("entry %q: validated %d times, removed=%v", k, n, removed[k])
+			}
+		}
+	})
+
+	t.Run("entries added during the dive are validated at most once", func(t *testing.T) {
+		validate := New()
+		m := newMap(8)
+		seen := map[string]int{}
+		added := false
+		err := validate.RegisterValidation("grow", func(fl FieldLevel) bool {
+			seen[fl.Field().String()]++
+			if !added {
+				added = true
+				for i := 0; i < 1000; i++ {
+					k := fmt.Sprintf("new%04d", i)
+					m[k] = k
+				}
+			}
+			return true
+		})
+		Equal(t, err, nil)
+
+		Equal(t, validate.Var(m, "dive,required,grow"), nil)
+		Equal(t, len(m), 1008)
+		for i := 0; i < 8; i++ {
+			// every entry present from the start is validated
+			Equal(t, seen[fmt.Sprintf("k%02d", i)], 1)
+		}
+		for k, n := range seen {
+			if n != 1 {
+				t.Fatalf("entry %q validated %d times", k, n)
+			}
+		}
+	})
+
+	t.Run("an entry is validated as it was when the dive reached it", func(t *testing.T) {
+		// its key validators cannot change the value its value validators receive
+		changes := map[string]func(m map[string]string, k string){
+			"deleted":  func(m map[string]string, k string) { delete(m, k) },
+			"replaced": func(m map[string]string, k string) { m[k] = "" },
+		}
+		for name, change := range changes {
+			validate := New()
+			m := newMap(8)
+			got := map[string]int{}
+			err := validate.RegisterValidation("change", func(fl FieldLevel) bool {
+				change(m, fl.Field().String())
+				return true
+			})
+			Equal(t, err, nil)
+			err = validate.RegisterValidation("record", func(fl FieldLevel) bool {
+				got[fl.Field().String()]++
+				return true
+			})
+			Equal(t, err, nil)
+
+			err = validate.Var(m, "dive,keys,change,endkeys,required,record")
+			if err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			Equal(t, len(got), 8)
+			for i := 0; i < 8; i++ {
+				if n := got[fmt.Sprintf("k%02d", i)]; n != 1 {
+					t.Fatalf("%s: value k%02d received %d times", name, i, n)
+				}
+			}
+		}
+	})
+
+	t.Run("a value changed before its entry is reached is validated as changed", func(t *testing.T) {
+		validate := New()
+		m := newMap(8)
+		changed := false
+		err := validate.RegisterValidation("blank", func(fl FieldLevel) bool {
+			if !changed {
+				changed = true
+				current := fl.Field().String()
+				for k := range m {
+					if k != current {
+						m[k] = ""
+					}
+				}
+			}
+			return true
+		})
+		Equal(t, err, nil)
+
+		errs := validate.Var(m, "dive,blank,required")
+		NotEqual(t, errs, nil)
+		Equal(t, len(errs.(ValidationErrors)), 7)
+	})
+}
