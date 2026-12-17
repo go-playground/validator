@@ -3090,7 +3090,11 @@ func isHostnamePort(fl FieldLevel) bool {
 	if err != nil {
 		return false
 	}
-	// Port must be a iny <= 65535.
+	// Port must be a sequence of ASCII digits (no sign) with a value in 1..65535.
+	// strconv.ParseInt alone would also accept a leading "+" (e.g. "host:+80").
+	if port == "" || port[0] < '0' || port[0] > '9' {
+		return false
+	}
 	if portNum, err := strconv.ParseInt(
 		port, 10, 32,
 	); err != nil || portNum > 65535 || portNum < 1 {
