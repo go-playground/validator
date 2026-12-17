@@ -15656,6 +15656,12 @@ func TestMongoDBConnectionStringFormatValidation(t *testing.T) {
 		{"mongodb+srv://username:password@localhost", "mongodb_connection_string", true},
 		{"mongodb+srv://username:password@localhost:27017", "mongodb_connection_string", true},
 		{"mongodb+srv://username:password@localhost:27017,192.0.0.7,192.0.0.9:27018,server.example.com", "mongodb_connection_string", true},
+		{"mongodb+srv://username:password@cluster0.example.mongodb.net/?retryWrites=true&w=majority", "mongodb_connection_string", true},
+		{"mongodb://localhost:27017/", "mongodb_connection_string", true},
+		{"mongodb://localhost:27017/?replicaSet=test", "mongodb_connection_string", true},
+		{"mongodb://localhost:27017/db1", "mongodb_connection_string", true},
+		{"mongodb://localhost:27017//", "mongodb_connection_string", false},
+		{"mongodb://localhost:27017/?", "mongodb_connection_string", false},
 	}
 
 	validate := New()
