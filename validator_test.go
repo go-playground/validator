@@ -14414,6 +14414,10 @@ func TestIsIso3166AlphaNumericEUValidation(t *testing.T) {
 		{"752", true},
 		{826, false}, // UK
 		{"826", false},
+		{203, true}, // Czechia
+		{"203", true},
+		{200, false}, // Czechoslovakia (obsolete, not a current country)
+		{"200", false},
 	}
 
 	validate := New()
