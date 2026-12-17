@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 	"strconv"
+	"strings"
 	"unsafe"
 )
 
@@ -287,6 +288,26 @@ OUTER:
 				var i64 int64
 				reusableCF := &cField{}
 
+				// When StructPartial includes a slice/array field directly (e.g. "Goods")
+				// without narrower sub-field/index selectors (e.g. "Goods[0].ID"), dive
+				// should validate all fields of every element while keeping partial mode
+				// active for sibling fields outside the slice.
+				disablePartial := false
+				if v.isPartial && !v.hasExcludes && v.ffn == nil {
+					prefix := string(structNs) + cf.name
+					hasSpecificKey := false
+					for key := range v.includeExclude {
+						if strings.HasPrefix(key, prefix+"[") || strings.HasPrefix(key, prefix+".") {
+							hasSpecificKey = true
+							break
+						}
+					}
+					if !hasSpecificKey {
+						disablePartial = true
+						v.isPartial = false
+					}
+				}
+
 				for i := 0; i < current.Len(); i++ {
 					i64 = int64(i)
 
@@ -308,6 +329,10 @@ OUTER:
 						reusableCF.altName = string(v.misc)
 					}
 					v.traverseField(ctx, parent, current.Index(i), ns, structNs, reusableCF, ct)
+				}
+
+				if disablePartial {
+					v.isPartial = true
 				}
 
 			case reflect.Map:

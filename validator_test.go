@@ -17686,3 +17686,47 @@ func TestValidateFnNonErrorInterfaceReturn(t *testing.T) {
 	errs := New().Struct(Test{})
 	AssertError(t, errs, "Test.Inner", "Test.Inner", "Inner", "Inner", "validateFn")
 }
+
+func TestIssue1265(t *testing.T) {
+	type good1265 struct {
+		ID     int     `json:"id" validate:"required,gt=0"`
+		Amount float64 `json:"amount" validate:"required,gt=0,max=5"`
+	}
+	type order1265 struct {
+		Goods []good1265 `json:"goods" validate:"required,min=1,max=30,dive"`
+		Other string     `json:"other" validate:"required"`
+	}
+
+	validate := New()
+	err := validate.StructPartial(order1265{Goods: []good1265{{ID: -1, Amount: -1}}}, "Goods")
+
+	if err == nil {
+		t.Fatalf("Expected validation error, but got none")
+	}
+
+	errs, ok := err.(ValidationErrors)
+	if !ok {
+		t.Fatalf("Expected ValidationErrors, but got %T", err)
+	}
+
+	got := make(map[string]bool)
+	for _, fe := range errs {
+		got[fe.StructNamespace()] = true
+	}
+
+	expected := map[string]bool{
+		"order1265.Goods[0].ID":     true,
+		"order1265.Goods[0].Amount": true,
+	}
+
+	for k := range expected {
+		if !got[k] {
+			t.Errorf("Expected error for field %s, but did not get one", k)
+		}
+		delete(got, k)
+	}
+
+	if len(got) != 0 {
+		t.Errorf("Unexpected errors for fields: %v", got)
+	}
+}
