@@ -6,15 +6,8 @@ import (
 )
 
 const (
-	alphaRegexString                 = "^[a-zA-Z]+$"
-	alphaSpaceRegexString            = "^[a-zA-Z ]+$"
-	alphaNumericRegexString          = "^[a-zA-Z0-9]+$"
-	alphaNumericSpaceRegexString     = "^[a-zA-Z0-9 ]+$"
 	alphaUnicodeRegexString          = "^[\\p{L}]+$"
 	alphaUnicodeNumericRegexString   = "^[\\p{L}\\p{N}]+$"
-	numericRegexString               = "^[-+]?[0-9]+(?:\\.[0-9]+)?$"
-	numberRegexString                = "^[0-9]+$"
-	hexadecimalRegexString           = "^(0[xX])?[0-9a-fA-F]+$"
 	hexColorRegexString              = "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
 	rgbRegexString                   = "^rgb\\(\\s*(?:(?:0|[1-9]\\d?|1\\d\\d?|2[0-4]\\d|25[0-5])\\s*,\\s*(?:0|[1-9]\\d?|1\\d\\d?|2[0-4]\\d|25[0-5])\\s*,\\s*(?:0|[1-9]\\d?|1\\d\\d?|2[0-4]\\d|25[0-5])|(?:0|[1-9]\\d?|1\\d\\d?|2[0-4]\\d|25[0-5])%\\s*,\\s*(?:0|[1-9]\\d?|1\\d\\d?|2[0-4]\\d|25[0-5])%\\s*,\\s*(?:0|[1-9]\\d?|1\\d\\d?|2[0-4]\\d|25[0-5])%)\\s*\\)$"
 	rgbaRegexString                  = "^rgba\\(\\s*(?:(?:0|[1-9]\\d?|1\\d\\d?|2[0-4]\\d|25[0-5])\\s*,\\s*(?:0|[1-9]\\d?|1\\d\\d?|2[0-4]\\d|25[0-5])\\s*,\\s*(?:0|[1-9]\\d?|1\\d\\d?|2[0-4]\\d|25[0-5])|(?:0|[1-9]\\d?|1\\d\\d?|2[0-4]\\d|25[0-5])%\\s*,\\s*(?:0|[1-9]\\d?|1\\d\\d?|2[0-4]\\d|25[0-5])%\\s*,\\s*(?:0|[1-9]\\d?|1\\d\\d?|2[0-4]\\d|25[0-5])%)\\s*,\\s*(?:(?:0.[1-9]*)|[01])\\s*\\)$"
@@ -97,15 +90,8 @@ func lazyRegexCompile(str string) func() *regexp.Regexp {
 }
 
 var (
-	alphaRegex                 = lazyRegexCompile(alphaRegexString)
-	alphaSpaceRegex            = lazyRegexCompile(alphaSpaceRegexString)
-	alphanNumericSpaceRegex    = lazyRegexCompile(alphaNumericSpaceRegexString)
-	alphaNumericRegex          = lazyRegexCompile(alphaNumericRegexString)
 	alphaUnicodeRegex          = lazyRegexCompile(alphaUnicodeRegexString)
 	alphaUnicodeNumericRegex   = lazyRegexCompile(alphaUnicodeNumericRegexString)
-	numericRegex               = lazyRegexCompile(numericRegexString)
-	numberRegex                = lazyRegexCompile(numberRegexString)
-	hexadecimalRegex           = lazyRegexCompile(hexadecimalRegexString)
 	hexColorRegex              = lazyRegexCompile(hexColorRegexString)
 	rgbRegex                   = lazyRegexCompile(rgbRegexString)
 	rgbaRegex                  = lazyRegexCompile(rgbaRegexString)

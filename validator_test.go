@@ -10140,6 +10140,47 @@ func TestAlphaNumericSpace(t *testing.T) {
 	AssertError(t, errs, "", "", "", "", "alphanumspace")
 }
 
+func TestASCIIClassEdgeCases(t *testing.T) {
+	validate := New()
+
+	tests := []struct {
+		tag   string
+		value string
+		valid bool
+	}{
+		{"alpha", "abc\n", false},
+		{"alpha", "ab\xffc", false},
+		{"alpha", "\u00e9", false},
+		{"alphaspace", " ", true},
+		{"alphanum", "a1", true},
+		{"alphanum", "a_1", false},
+		{"alphanumspace", "a 1", true},
+		{"alphanumspace", "a\t1", false},
+		{"number", "007", true},
+		{"number", "\uff11", false},
+		{"numeric", "+0.5", true},
+		{"numeric", "1.", false},
+		{"numeric", ".5", false},
+		{"numeric", "1.2.3", false},
+		{"numeric", "-", false},
+		{"numeric", "+-1", false},
+		{"hexadecimal", "0", true},
+		{"hexadecimal", "0x", false},
+		{"hexadecimal", "0X0", true},
+		{"hexadecimal", "0x0x1", false},
+	}
+
+	for _, tt := range tests {
+		errs := validate.Var(tt.value, tt.tag)
+		if tt.valid {
+			Equal(t, errs, nil)
+		} else {
+			NotEqual(t, errs, nil)
+			AssertError(t, errs, "", "", "", "", tt.tag)
+		}
+	}
+}
+
 func TestDuration(t *testing.T) {
 	tests := []struct {
 		param    string
