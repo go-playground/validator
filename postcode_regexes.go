@@ -75,7 +75,7 @@ var postCodePatternDict = map[string]string{
 	"ID": `^\d{5}$`,
 	"IL": `^\d{5}(\d{2})?$`,
 	"JO": `^\d{5}$`,
-	"KZ": `^\d{6}$`,
+	"KZ": `^(?:\d{6}|[A-Z]\d{2}[A-Z]\d[A-Z]\d)$`,
 	"KE": `^\d{5}$`,
 	"KW": `^\d{5}$`,
 	"LA": `^\d{5}$`,
