@@ -503,9 +503,17 @@ func isMAC(fl FieldLevel) bool {
 
 // isCIDRv4 is the validation function for validating if the field's value is a valid v4 CIDR address.
 func isCIDRv4(fl FieldLevel) bool {
-	ip, net, err := net.ParseCIDR(fl.Field().String())
+	ip, ipNet, err := net.ParseCIDR(fl.Field().String())
+	if err != nil || ip.To4() == nil {
+		return false
+	}
 
-	return err == nil && ip.To4() != nil && net.IP.Equal(ip)
+	// Require a 32-bit mask so IPv4-mapped IPv6 forms like
+	// ::ffff:192.168.0.1/120 are rejected; ParseCIDR gives those a
+	// 128-bit mask even though To4() is non-nil.
+	_, bits := ipNet.Mask.Size()
+
+	return bits == 32
 }
 
 // isCIDRv6 is the validation function for validating if the field's value is a valid v6 CIDR address.
