@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 	"unicode/utf8"
@@ -269,8 +270,11 @@ var (
 )
 
 var (
-	oneofValsCache       = map[string][]string{}
-	oneofValsCacheRWLock = sync.RWMutex{}
+	// oneofValsCache is a copy-on-write map of params to their parsed values, like the
+	// tag and struct caches: reads load it without locking, so concurrent validations
+	// do not contend on it, and it is only copied the first time a param is seen.
+	oneofValsCache   atomic.Pointer[map[string][]string]
+	oneofValsCacheMu sync.Mutex
 
 	// BCP47 language tag
 	// according to https://www.rfc-editor.org/rfc/bcp/bcp47.txt
@@ -301,18 +305,29 @@ var (
 )
 
 func parseOneOfParam2(s string) []string {
-	oneofValsCacheRWLock.RLock()
-	vals, ok := oneofValsCache[s]
-	oneofValsCacheRWLock.RUnlock()
-	if !ok {
-		oneofValsCacheRWLock.Lock()
-		vals = splitParamsRegex().FindAllString(s, -1)
-		for i := 0; i < len(vals); i++ {
-			vals[i] = strings.ReplaceAll(vals[i], "'", "")
+	if m := oneofValsCache.Load(); m != nil {
+		if vals, ok := (*m)[s]; ok {
+			return vals
 		}
-		oneofValsCache[s] = vals
-		oneofValsCacheRWLock.Unlock()
 	}
+
+	vals := splitParamsRegex().FindAllString(s, -1)
+	for i := 0; i < len(vals); i++ {
+		vals[i] = strings.ReplaceAll(vals[i], "'", "")
+	}
+
+	oneofValsCacheMu.Lock()
+	defer oneofValsCacheMu.Unlock()
+	var old map[string][]string
+	if p := oneofValsCache.Load(); p != nil {
+		old = *p
+	}
+	m := make(map[string][]string, len(old)+1)
+	for k, v := range old {
+		m[k] = v
+	}
+	m[s] = vals
+	oneofValsCache.Store(&m)
 	return vals
 }
 
@@ -1099,8 +1114,8 @@ func isNeField(fl FieldLevel) bool {
 		fieldType := field.Type()
 
 		if fieldType.ConvertibleTo(timeType) && currentField.Type().ConvertibleTo(timeType) {
-			t := getValue(currentField.Convert(timeType)).(time.Time)
-			fieldTime := getValue(field.Convert(timeType)).(time.Time)
+			t := asTime(currentField)
+			fieldTime := asTime(field)
 
 			return !fieldTime.Equal(t)
 		}
@@ -1154,8 +1169,8 @@ func isLteCrossStructField(fl FieldLevel) bool {
 		fieldType := field.Type()
 
 		if fieldType.ConvertibleTo(timeType) && topField.Type().ConvertibleTo(timeType) {
-			fieldTime := getValue(field.Convert(timeType)).(time.Time)
-			topTime := getValue(topField.Convert(timeType)).(time.Time)
+			fieldTime := asTime(field)
+			topTime := asTime(topField)
 
 			return fieldTime.Before(topTime) || fieldTime.Equal(topTime)
 		}
@@ -1199,8 +1214,8 @@ func isLtCrossStructField(fl FieldLevel) bool {
 		fieldType := field.Type()
 
 		if fieldType.ConvertibleTo(timeType) && topField.Type().ConvertibleTo(timeType) {
-			fieldTime := getValue(field.Convert(timeType)).(time.Time)
-			topTime := getValue(topField.Convert(timeType)).(time.Time)
+			fieldTime := asTime(field)
+			topTime := asTime(topField)
 
 			return fieldTime.Before(topTime)
 		}
@@ -1243,8 +1258,8 @@ func isGteCrossStructField(fl FieldLevel) bool {
 		fieldType := field.Type()
 
 		if fieldType.ConvertibleTo(timeType) && topField.Type().ConvertibleTo(timeType) {
-			fieldTime := getValue(field.Convert(timeType)).(time.Time)
-			topTime := getValue(topField.Convert(timeType)).(time.Time)
+			fieldTime := asTime(field)
+			topTime := asTime(topField)
 
 			return fieldTime.After(topTime) || fieldTime.Equal(topTime)
 		}
@@ -1287,8 +1302,8 @@ func isGtCrossStructField(fl FieldLevel) bool {
 		fieldType := field.Type()
 
 		if fieldType.ConvertibleTo(timeType) && topField.Type().ConvertibleTo(timeType) {
-			fieldTime := getValue(field.Convert(timeType)).(time.Time)
-			topTime := getValue(topField.Convert(timeType)).(time.Time)
+			fieldTime := asTime(field)
+			topTime := asTime(topField)
 
 			return fieldTime.After(topTime)
 		}
@@ -1334,8 +1349,8 @@ func isNeCrossStructField(fl FieldLevel) bool {
 		fieldType := field.Type()
 
 		if fieldType.ConvertibleTo(timeType) && topField.Type().ConvertibleTo(timeType) {
-			t := getValue(field.Convert(timeType)).(time.Time)
-			fieldTime := getValue(topField.Convert(timeType)).(time.Time)
+			t := asTime(field)
+			fieldTime := asTime(topField)
 
 			return !fieldTime.Equal(t)
 		}
@@ -1381,8 +1396,8 @@ func isEqCrossStructField(fl FieldLevel) bool {
 		fieldType := field.Type()
 
 		if fieldType.ConvertibleTo(timeType) && topField.Type().ConvertibleTo(timeType) {
-			t := getValue(field.Convert(timeType)).(time.Time)
-			fieldTime := getValue(topField.Convert(timeType)).(time.Time)
+			t := asTime(field)
+			fieldTime := asTime(topField)
 
 			return fieldTime.Equal(t)
 		}
@@ -1428,8 +1443,8 @@ func isEqField(fl FieldLevel) bool {
 		fieldType := field.Type()
 
 		if fieldType.ConvertibleTo(timeType) && currentField.Type().ConvertibleTo(timeType) {
-			t := getValue(currentField.Convert(timeType)).(time.Time)
-			fieldTime := getValue(field.Convert(timeType)).(time.Time)
+			t := asTime(currentField)
+			fieldTime := asTime(field)
 
 			return fieldTime.Equal(t)
 		}
@@ -2050,7 +2065,8 @@ func hasValue(fl FieldLevel) bool {
 	case reflect.Slice, reflect.Map, reflect.Ptr, reflect.Interface, reflect.Chan, reflect.Func:
 		return !field.IsNil()
 	default:
-		if fl.(*validate).fldIsPointer && getValue(field) != nil {
+		// a value reached through a non-nil pointer or interface is present, even when zero
+		if fl.(*validate).fldIsPointer && field.IsValid() {
 			return true
 		}
 		return field.IsValid() && !field.IsZero()
@@ -2067,9 +2083,6 @@ func hasNotZeroValue(fl FieldLevel) bool {
 	case reflect.Ptr, reflect.Interface, reflect.Chan, reflect.Func:
 		return !field.IsNil()
 	default:
-		if fl.(*validate).fldIsPointer && getValue(field) != nil {
-			return !field.IsZero()
-		}
 		return field.IsValid() && !field.IsZero()
 	}
 }
@@ -2091,7 +2104,8 @@ func requireCheckFieldKind(fl FieldLevel, param string, defaultNotFoundValue boo
 	case reflect.Slice, reflect.Map, reflect.Ptr, reflect.Interface, reflect.Chan, reflect.Func:
 		return field.IsNil()
 	default:
-		if nullable && getValue(field) != nil {
+		// a value reached through a non-nil pointer or interface is present, even when zero
+		if nullable {
 			return false
 		}
 		return field.IsValid() && field.IsZero()
@@ -2355,8 +2369,8 @@ func isGteField(fl FieldLevel) bool {
 		fieldType := field.Type()
 
 		if fieldType.ConvertibleTo(timeType) && currentField.Type().ConvertibleTo(timeType) {
-			t := getValue(currentField.Convert(timeType)).(time.Time)
-			fieldTime := getValue(field.Convert(timeType)).(time.Time)
+			t := asTime(currentField)
+			fieldTime := asTime(field)
 
 			return fieldTime.After(t) || fieldTime.Equal(t)
 		}
@@ -2399,8 +2413,8 @@ func isGtField(fl FieldLevel) bool {
 		fieldType := field.Type()
 
 		if fieldType.ConvertibleTo(timeType) && currentField.Type().ConvertibleTo(timeType) {
-			t := getValue(currentField.Convert(timeType)).(time.Time)
-			fieldTime := getValue(field.Convert(timeType)).(time.Time)
+			t := asTime(currentField)
+			fieldTime := asTime(field)
 
 			return fieldTime.After(t)
 		}
@@ -2455,7 +2469,7 @@ func isGte(fl FieldLevel) bool {
 
 		if field.Type().ConvertibleTo(timeType) {
 			now := time.Now().UTC()
-			t := getValue(field.Convert(timeType)).(time.Time)
+			t := asTime(field)
 
 			return t.After(now) || t.Equal(now)
 		}
@@ -2503,7 +2517,7 @@ func isGt(fl FieldLevel) bool {
 	case reflect.Struct:
 
 		if field.Type().ConvertibleTo(timeType) {
-			return getValue(field.Convert(timeType)).(time.Time).After(time.Now().UTC())
+			return asTime(field).After(time.Now().UTC())
 		}
 	}
 
@@ -2583,8 +2597,8 @@ func isLteField(fl FieldLevel) bool {
 		fieldType := field.Type()
 
 		if fieldType.ConvertibleTo(timeType) && currentField.Type().ConvertibleTo(timeType) {
-			t := getValue(currentField.Convert(timeType)).(time.Time)
-			fieldTime := getValue(field.Convert(timeType)).(time.Time)
+			t := asTime(currentField)
+			fieldTime := asTime(field)
 
 			return fieldTime.Before(t) || fieldTime.Equal(t)
 		}
@@ -2627,8 +2641,8 @@ func isLtField(fl FieldLevel) bool {
 		fieldType := field.Type()
 
 		if fieldType.ConvertibleTo(timeType) && currentField.Type().ConvertibleTo(timeType) {
-			t := getValue(currentField.Convert(timeType)).(time.Time)
-			fieldTime := getValue(field.Convert(timeType)).(time.Time)
+			t := asTime(currentField)
+			fieldTime := asTime(field)
 
 			return fieldTime.Before(t)
 		}
@@ -2683,7 +2697,7 @@ func isLte(fl FieldLevel) bool {
 
 		if field.Type().ConvertibleTo(timeType) {
 			now := time.Now().UTC()
-			t := getValue(field.Convert(timeType)).(time.Time)
+			t := asTime(field)
 
 			return t.Before(now) || t.Equal(now)
 		}
@@ -2731,7 +2745,7 @@ func isLt(fl FieldLevel) bool {
 	case reflect.Struct:
 
 		if field.Type().ConvertibleTo(timeType) {
-			return getValue(field.Convert(timeType)).(time.Time).Before(time.Now().UTC())
+			return asTime(field).Before(time.Now().UTC())
 		}
 	}
 

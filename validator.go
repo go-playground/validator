@@ -263,10 +263,6 @@ OUTER:
 				if field.IsNil() {
 					return
 				}
-			default:
-				if v.fldIsPointer && getValue(field) == nil {
-					return
-				}
 			}
 
 			ct = ct.next
@@ -315,8 +311,14 @@ OUTER:
 				var pv string
 				reusableCF := &cField{}
 
-				for _, key := range current.MapKeys() {
-					pv = fmt.Sprintf("%v", key)
+				// The map is walked as a range statement would walk it: an entry removed
+				// before it is reached is skipped, and one added during the dive may or
+				// may not be validated.
+				for iter := current.MapRange(); iter.Next(); {
+					// Read the key and value together, as `for k, v := range m` does,
+					// so a validator that changes the map cannot alter this entry.
+					key, val := iter.Key(), iter.Value()
+					pv = mapKeyString(key)
 
 					v.misc = append(v.misc[0:0], cf.name...)
 					v.misc = append(v.misc, '[')
@@ -340,10 +342,9 @@ OUTER:
 						v.traverseField(ctx, parent, key, ns, structNs, reusableCF, ct.keys)
 						// can be nil when just keys being validated
 						if ct.next != nil {
-							v.traverseField(ctx, parent, current.MapIndex(key), ns, structNs, reusableCF, ct.next)
+							v.traverseField(ctx, parent, val, ns, structNs, reusableCF, ct.next)
 						} else {
 							// Struct fallback when map values are structs
-							val := current.MapIndex(key)
 							switch val.Kind() {
 							case reflect.Ptr:
 								if val.Elem().Kind() == reflect.Struct {
@@ -355,7 +356,7 @@ OUTER:
 							}
 						}
 					} else {
-						v.traverseField(ctx, parent, current.MapIndex(key), ns, structNs, reusableCF, ct)
+						v.traverseField(ctx, parent, val, ns, structNs, reusableCF, ct)
 					}
 				}
 
@@ -501,6 +502,23 @@ OUTER:
 			ct = ct.next
 		}
 	}
+}
+
+// mapKeyString returns fmt.Sprintf("%v", key). String and integer keys whose types have no
+// methods, and so cannot implement fmt.Stringer, fmt.Formatter or error, are formatted
+// directly, skipping fmt's allocations.
+func mapKeyString(key reflect.Value) string {
+	if key.NumMethod() == 0 {
+		switch key.Kind() {
+		case reflect.String:
+			return key.String()
+		case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+			return strconv.FormatInt(key.Int(), 10)
+		case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+			return strconv.FormatUint(key.Uint(), 10)
+		}
+	}
+	return fmt.Sprintf("%v", key)
 }
 
 func appendAltName(ns []byte, altName string) string {
