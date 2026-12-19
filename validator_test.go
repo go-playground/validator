@@ -15245,6 +15245,13 @@ func TestPostCodeByIso3166Alpha2(t *testing.T) {
 			{"9485junk", false},
 			{"x9497", false},
 		},
+		"PE": {
+			{"15074", true},
+			{"01001", true},
+			{"1507", false},
+			{"150740", false},
+			{"1507A", false},
+		},
 	}
 
 	validate := New()
@@ -15288,6 +15295,8 @@ func TestPostCodeByIso3166Alpha2Field(t *testing.T) {
 		{"6492806", "IL", true},
 		{"649281", "IL", false},
 		{"1234", "IL", false},
+		{"15074", "PE", true},
+		{"1507A", "PE", false},
 		{"00803", "VI", true},
 		{"1234567", "VI", false},
 		{"ABC", "VN", false},

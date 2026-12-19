@@ -100,6 +100,7 @@ var postCodePatternDict = map[string]string{
 	"OM": `^(PC )?\d{3}$`,
 	"PK": `^\d{5}$`,
 	"PY": `^\d{4}$`,
+	"PE": `^\d{5}$`,
 	"PH": `^\d{4}$`,
 	"PL": `^\d{2}-\d{3}$`,
 	"PR": `^00[679]\d{2}([ \-]\d{4})?$`,
