@@ -1356,6 +1356,30 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 			translation: "{0} phải là một loại MIME hợp lệ",
 			override:    false,
 		},
+		{
+			tag:             "startswith",
+			translation:     "{0} phải bắt đầu bằng '{1}'",
+			override:        false,
+			customTransFunc: translateFuncWithParam,
+		},
+		{
+			tag:             "endswith",
+			translation:     "{0} phải kết thúc bằng '{1}'",
+			override:        false,
+			customTransFunc: translateFuncWithParam,
+		},
+		{
+			tag:             "startsnotwith",
+			translation:     "{0} không được bắt đầu bằng '{1}'",
+			override:        false,
+			customTransFunc: translateFuncWithParam,
+		},
+		{
+			tag:             "endsnotwith",
+			translation:     "{0} không được kết thúc bằng '{1}'",
+			override:        false,
+			customTransFunc: translateFuncWithParam,
+		},
 	}
 
 	for _, t := range translations {
@@ -1389,6 +1413,16 @@ func registrationFunc(tag string, translation string, override bool) validator.R
 
 func translateFunc(ut ut.Translator, fe validator.FieldError) string {
 	t, err := ut.T(fe.Tag(), fe.Field())
+	if err != nil {
+		log.Printf("cảnh báo: lỗi chuyển ngữ FieldError: %#v", fe)
+		return fe.(error).Error()
+	}
+
+	return t
+}
+
+func translateFuncWithParam(ut ut.Translator, fe validator.FieldError) string {
+	t, err := ut.T(fe.Tag(), fe.Field(), fe.Param())
 	if err != nil {
 		log.Printf("cảnh báo: lỗi chuyển ngữ FieldError: %#v", fe)
 		return fe.(error).Error()
