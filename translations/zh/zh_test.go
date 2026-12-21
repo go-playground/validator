@@ -802,3 +802,19 @@ func TestTranslations(t *testing.T) {
 		Equal(t, tt.expected, fe.Translate(trans))
 	}
 }
+
+func TestDurationBounds(t *testing.T) {
+	locale := zhongwen.New()
+	trans, _ := ut.New(locale, locale).GetTranslator("zh")
+	v := validator.New()
+	Equal(t, RegisterDefaultTranslations(v, trans), nil)
+
+	type Request struct {
+		Timeout time.Duration `validate:"min=1s"`
+		Delay   time.Duration `validate:"max=500ms"`
+	}
+	err := v.Struct(Request{Delay: time.Second})
+	msg := err.(validator.ValidationErrors).Translate(trans)
+	Equal(t, msg["Request.Timeout"], "Timeout最小只能为1s")
+	Equal(t, msg["Request.Delay"], "Delay必须小于或等于500ms")
+}
