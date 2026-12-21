@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math/big"
 	"net"
 	"net/mail"
 	"net/url"
@@ -25,6 +26,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"golang.org/x/crypto/blake2b"
 	"golang.org/x/crypto/sha3"
 	"golang.org/x/text/language"
 
@@ -171,6 +173,7 @@ var (
 		"eth_addr_checksum":             isEthereumAddressChecksum,
 		"btc_addr":                      isBitcoinAddress,
 		"btc_addr_bech32":               isBitcoinBech32Address,
+		"nano_addr":                     isNanoAddress,
 		"uuid":                          isUUID,
 		"uuid3":                         isUUID3,
 		"uuid4":                         isUUID4,
@@ -850,6 +853,53 @@ func isEthereumAddressChecksum(fl FieldLevel) bool {
 	}
 
 	return true
+}
+
+// nanoAlphabet is the base32 alphabet of Nano addresses: no 0, 2, l or v.
+const nanoAlphabet = "13456789abcdefghijkmnopqrstuwxyz"
+
+// isNanoAddress is the validation function for validating if the field's value is a valid Nano (XNO)
+// address: "nano_" (or the legacy "xrb_") followed by 52 characters encoding the 256 bit public key
+// (with 4 leading zero bits) and 8 characters encoding a 40 bit BLAKE2b checksum of the key, byte-reversed.
+func isNanoAddress(fl FieldLevel) bool {
+	address := fl.Field().String()
+
+	if !nanoAddressRegex().MatchString(address) {
+		return false
+	}
+
+	encoded := address[strings.IndexByte(address, '_')+1:]
+
+	key := new(big.Int)
+	for i := 0; i < 52; i++ {
+		key.Lsh(key, 5)
+		key.Or(key, big.NewInt(int64(strings.IndexByte(nanoAlphabet, encoded[i]))))
+	}
+	// 52 characters carry 260 bits; the 4 above the 256 bit public key must be zero.
+	if key.BitLen() > 256 {
+		return false
+	}
+	publicKey := key.FillBytes(make([]byte, 32))
+
+	var checksum uint64
+	for i := 52; i < 60; i++ {
+		checksum = checksum<<5 | uint64(strings.IndexByte(nanoAlphabet, encoded[i]))
+	}
+
+	h, err := blake2b.New(5, nil)
+	if err != nil {
+		return false
+	}
+	// hash.Hash's io.Writer implementation says it never returns an error.
+	_, _ = h.Write(publicKey)
+	sum := h.Sum(nil)
+
+	var expected uint64
+	for i := len(sum) - 1; i >= 0; i-- {
+		expected = expected<<8 | uint64(sum[i])
+	}
+
+	return checksum == expected
 }
 
 // isBitcoinAddress is the validation function for validating if the field's value is a valid btc address

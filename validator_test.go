@@ -6797,6 +6797,57 @@ func TestEthereumAddressChecksumValidation(t *testing.T) {
 	}
 }
 
+func TestNanoAddressValidation(t *testing.T) {
+	validate := New()
+
+	tests := []struct {
+		param    string
+		expected bool
+	}{
+		{"", false},
+		{"x", false},
+		// the genesis account, the burn address, the same genesis key with the legacy
+		// prefix and a donation account; all pass checkAddress of the nanocurrency JS library
+		{"nano_3t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr3", true},
+		{"nano_1111111111111111111111111111111111111111111111111111hifc8npp", true},
+		{"xrb_3t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr3", true},
+		{"xrb_1ipx847tk8o46pwxt5qjdbncjqcbwcc1rrmqnkztrfjy5k7z4imsrata9est", true},
+		{"nano_3iw57ng9pi51ojt5kz5g8yzxsy79dyiqx7u3q19heasx9mfix11i5gx119qj", true},
+		// bad checksums
+		{"nano_3t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr4", false},
+		{"nano_1111111111111111111111111111111111111111111111111111hifc8npq", false},
+		{"nano_3t7k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr3", false},
+		// prefix, first character, alphabet (no 0, 2, l, v), case and length
+		{"xno_3t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr3", false},
+		{"3t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr3", false},
+		{"nano_5t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr3", false},
+		{"nano_3t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuo0v3", false},
+		{"NANO_3T6K35GI95XU6TERGT6P69CK76OGMITSA8MNIJTPXM9FKCM736XTONCUOHR3", false},
+		{"nano_3t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr", false},
+		{"nano_3t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr33", false},
+		{"nano_3t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr3\n", false},
+	}
+
+	for i, test := range tests {
+		errs := validate.Var(test.param, "nano_addr")
+
+		if test.expected {
+			if !IsEqual(errs, nil) {
+				t.Fatalf("Index: %d nano_addr failed with Error: %s", i, errs)
+			}
+		} else {
+			if IsEqual(errs, nil) {
+				t.Fatalf("Index: %d nano_addr failed with Error: %s", i, errs)
+			} else {
+				val := getError(errs, "", "")
+				if val.Tag() != "nano_addr" {
+					t.Fatalf("Index: %d nano_addr failed with Error: %s", i, errs)
+				}
+			}
+		}
+	}
+}
+
 func TestBitcoinAddressValidation(t *testing.T) {
 	validate := New()
 

@@ -186,6 +186,7 @@ validate := validator.New(validator.WithRequiredStructEnabled())
 | ein | U.S. Employer Identification Number |
 | email | E-mail String
 | eth_addr | Ethereum Address |
+| nano_addr | Nano (XNO) Address |
 | hexadecimal | Hexadecimal String |
 | hexcolor | Hexcolor String |
 | hsl | HSL String |

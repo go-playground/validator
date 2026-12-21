@@ -66,6 +66,7 @@ const (
 	ethAddressRegexString            = `^0x[0-9a-fA-F]{40}$`
 	ethAddressUpperRegexString       = `^0x[0-9A-F]{40}$`
 	ethAddressLowerRegexString       = `^0x[0-9a-f]{40}$`
+	nanoAddressRegexString           = `^(?:nano|xrb)_[13][13-9a-km-uw-z]{59}$` // nano address https://docs.nano.org/integration-guides/the-basics/#account-public-address
 	uRLEncodedRegexString            = `^(?:[^%]|%[0-9A-Fa-f]{2})*$`
 	hTMLEncodedRegexString           = `&#[x]?([0-9a-fA-F]{2})|(&gt)|(&lt)|(&quot)|(&amp)+[;]?`
 	hTMLRegexString                  = `<[/]?([a-zA-Z]+).*?>`
@@ -155,6 +156,7 @@ var (
 	btcUpperAddressRegexBech32 = lazyRegexCompile(btcAddressUpperRegexStringBech32)
 	btcLowerAddressRegexBech32 = lazyRegexCompile(btcAddressLowerRegexStringBech32)
 	ethAddressRegex            = lazyRegexCompile(ethAddressRegexString)
+	nanoAddressRegex           = lazyRegexCompile(nanoAddressRegexString)
 	uRLEncodedRegex            = lazyRegexCompile(uRLEncodedRegexString)
 	hTMLEncodedRegex           = lazyRegexCompile(hTMLEncodedRegexString)
 	hTMLRegex                  = lazyRegexCompile(hTMLRegexString)
