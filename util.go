@@ -64,7 +64,7 @@ BEGIN:
 	default:
 
 		if current.CanInterface() {
-			if v, ok := current.Interface().(Valuer); ok {
+			if v, ok := asValuer(current); ok {
 				current = reflect.ValueOf(v.ValidatorValue())
 				goto BEGIN
 			}
@@ -79,6 +79,19 @@ BEGIN:
 
 		return current, current.Kind(), nullable
 	}
+}
+
+// asValuer is current.Interface().(Valuer) without the heap copy Interface makes of
+// addressable values, such as the fields of a struct passed by pointer, which would
+// otherwise happen for every field validated. current must satisfy CanInterface.
+func asValuer(current reflect.Value) (Valuer, bool) {
+	if current.CanAddr() {
+		// only copies the value when the assertion succeeds
+		return reflect.TypeAssert[Valuer](current)
+	}
+	// non-addressable values are not copied, and a plain assertion is cheaper here
+	v, ok := current.Interface().(Valuer)
+	return v, ok
 }
 
 // getStructFieldOKInternal traverses a struct to retrieve a specific field denoted by the provided namespace and
@@ -276,6 +289,18 @@ func asIntFromType(t reflect.Type, param string) int64 {
 	default:
 		return asInt(param)
 	}
+}
+
+// asTime returns v, whose type must be convertible to time.Time, as a time.Time.
+// A time.Time is read directly: v.Convert heap-copies addressable values, even when
+// converting a type to itself.
+func asTime(v reflect.Value) time.Time {
+	if v.CanInterface() {
+		if t, ok := reflect.TypeAssert[time.Time](v); ok {
+			return t
+		}
+	}
+	return getValue(v.Convert(timeType)).(time.Time)
 }
 
 // asUint returns the parameter as a uint64

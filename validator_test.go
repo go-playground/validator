@@ -12,12 +12,14 @@ import (
 	"image"
 	"image/jpeg"
 	"image/png"
+	"math"
 	"net"
 	"os"
 	"path/filepath"
 	"reflect"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -17699,4 +17701,560 @@ func TestValidateFnNonErrorInterfaceReturn(t *testing.T) {
 
 	errs := New().Struct(Test{})
 	AssertError(t, errs, "Test.Inner", "Test.Inner", "Inner", "Inner", "validateFn")
+}
+
+// errTagsByNamespace maps each failed field's namespace to its tag, for whole-result comparisons.
+func errTagsByNamespace(t *testing.T, err error) map[string]string {
+	t.Helper()
+	got := map[string]string{}
+	if err == nil {
+		return got
+	}
+	var errs ValidationErrors
+	if !errors.As(err, &errs) {
+		t.Fatalf("expected ValidationErrors, got %T: %v", err, err)
+	}
+	for _, fe := range errs {
+		got[fe.Namespace()] = fe.Tag()
+	}
+	return got
+}
+
+// TestNilableHoldingZeroValue pins how a non-nil pointer, or an interface, holding a zero
+// value is treated: it is present for required, omitempty, omitnil, isdefault and the
+// required_with/excluded_with family, while omitzero looks through it to the zero value.
+func TestNilableHoldingZeroValue(t *testing.T) {
+	type Fields struct {
+		Ptr          *int `validate:"required"`
+		PtrOmitEmpty *int `validate:"omitempty,gt=0"`
+		PtrOmitZero  *int `validate:"omitzero,gt=0"`
+		PtrOmitNil   *int `validate:"omitnil,gt=0"`
+		PtrIsDefault *int `validate:"isdefault"`
+		Any          any  `validate:"required"`
+		AnyOmitEmpty any  `validate:"omitempty,gt=0"`
+		AnyOmitZero  any  `validate:"omitzero,gt=0"`
+		AnyOmitNil   any  `validate:"omitnil,gt=0"`
+		AnyIsDefault any  `validate:"isdefault"`
+	}
+
+	type CrossField struct {
+		Ptr                *int
+		Any                any
+		PtrRequiredWith    string `validate:"required_with=Ptr"`
+		PtrRequiredWithout string `validate:"required_without=Ptr"`
+		PtrExcludedWith    string `validate:"excluded_with=Ptr"`
+		PtrExcludedWithout string `validate:"excluded_without=Ptr"`
+		AnyRequiredWith    string `validate:"required_with=Any"`
+		AnyRequiredWithout string `validate:"required_without=Any"`
+		AnyExcludedWith    string `validate:"excluded_with=Any"`
+		AnyExcludedWithout string `validate:"excluded_without=Any"`
+		PtrRequiredWithAll string `validate:"required_with_all=Ptr Any"`
+		PtrExcludedWithAll string `validate:"excluded_with_all=Ptr Any"`
+		PtrRequiredWoAll   string `validate:"required_without_all=Ptr Any"`
+		PtrExcludedWoAll   string `validate:"excluded_without_all=Ptr Any"`
+		PtrRequiredIf      string `validate:"required_if=Ptr 0"`
+	}
+
+	zero := 0
+	validate := New()
+
+	t.Run("non-nil holding zero", func(t *testing.T) {
+		zeroPtr := &zero
+		got := errTagsByNamespace(t, validate.Struct(&Fields{
+			Ptr: zeroPtr, PtrOmitEmpty: zeroPtr, PtrOmitZero: zeroPtr, PtrOmitNil: zeroPtr, PtrIsDefault: zeroPtr,
+			Any: 0, AnyOmitEmpty: 0, AnyOmitZero: 0, AnyOmitNil: 0, AnyIsDefault: 0,
+		}))
+		Equal(t, got, map[string]string{
+			"Fields.PtrOmitEmpty": "gt",
+			"Fields.PtrOmitNil":   "gt",
+			"Fields.PtrIsDefault": "isdefault",
+			"Fields.AnyOmitEmpty": "gt",
+			"Fields.AnyOmitNil":   "gt",
+			"Fields.AnyIsDefault": "isdefault",
+		})
+	})
+
+	t.Run("nil", func(t *testing.T) {
+		got := errTagsByNamespace(t, validate.Struct(&Fields{}))
+		Equal(t, got, map[string]string{
+			"Fields.Ptr": "required",
+			"Fields.Any": "required",
+		})
+	})
+
+	t.Run("cross field non-nil holding zero", func(t *testing.T) {
+		got := errTagsByNamespace(t, validate.Struct(&CrossField{
+			Ptr: &zero, Any: 0,
+			PtrExcludedWith: "x", PtrExcludedWithout: "x", AnyExcludedWith: "x", AnyExcludedWithout: "x",
+			PtrExcludedWithAll: "x", PtrExcludedWoAll: "x",
+		}))
+		Equal(t, got, map[string]string{
+			"CrossField.PtrRequiredWith":    "required_with",
+			"CrossField.PtrExcludedWith":    "excluded_with",
+			"CrossField.AnyRequiredWith":    "required_with",
+			"CrossField.AnyExcludedWith":    "excluded_with",
+			"CrossField.PtrRequiredWithAll": "required_with_all",
+			"CrossField.PtrExcludedWithAll": "excluded_with_all",
+			"CrossField.PtrRequiredIf":      "required_if",
+		})
+	})
+
+	t.Run("cross field nil", func(t *testing.T) {
+		got := errTagsByNamespace(t, validate.Struct(&CrossField{
+			PtrExcludedWith: "x", PtrExcludedWithout: "x", AnyExcludedWith: "x", AnyExcludedWithout: "x",
+			PtrExcludedWithAll: "x", PtrExcludedWoAll: "x",
+		}))
+		Equal(t, got, map[string]string{
+			"CrossField.PtrRequiredWithout": "required_without",
+			"CrossField.PtrExcludedWithout": "excluded_without",
+			"CrossField.AnyRequiredWithout": "required_without",
+			"CrossField.AnyExcludedWithout": "excluded_without",
+			"CrossField.PtrRequiredWoAll":   "required_without_all",
+			"CrossField.PtrExcludedWoAll":   "excluded_without_all",
+		})
+	})
+}
+
+type stringerMapKey string
+
+func (k stringerMapKey) String() string { return "stringer(" + string(k) + ")" }
+
+type stringerIntMapKey int
+
+func (k stringerIntMapKey) String() string { return fmt.Sprintf("int(%d)", int(k)) }
+
+type methodMapKey string
+
+func (methodMapKey) Unrelated() {}
+
+func TestDiveMapKeyNamespace(t *testing.T) {
+	validate := New()
+
+	errs := validate.Var(map[stringerMapKey]string{"a": ""}, "dive,required")
+	AssertError(t, errs, "[stringer(a)]", "[stringer(a)]", "[stringer(a)]", "[stringer(a)]", "required")
+
+	errs = validate.Var(map[int]string{1000: ""}, "dive,required")
+	AssertError(t, errs, "[1000]", "[1000]", "[1000]", "[1000]", "required")
+
+	errs = validate.Var(map[float64]string{1.5: ""}, "dive,required")
+	AssertError(t, errs, "[1.5]", "[1.5]", "[1.5]", "[1.5]", "required")
+
+	errs = validate.Var(map[any]string{1: ""}, "dive,required")
+	AssertError(t, errs, "[1]", "[1]", "[1]", "[1]", "required")
+
+	type Inner struct {
+		M map[stringerMapKey]string `validate:"dive,required" json:"m"`
+		N map[string]string         `validate:"dive,required" json:"n"`
+	}
+
+	validate.RegisterTagNameFunc(func(fld reflect.StructField) string {
+		return strings.SplitN(fld.Tag.Get("json"), ",", 2)[0]
+	})
+
+	errs = validate.Struct(Inner{
+		M: map[stringerMapKey]string{"a": ""},
+		N: map[string]string{"b": ""},
+	})
+	AssertError(t, errs, "Inner.m[stringer(a)]", "Inner.M[stringer(a)]", "m[stringer(a)]", "M[stringer(a)]", "required")
+	AssertError(t, errs, "Inner.n[b]", "Inner.N[b]", "n[b]", "N[b]", "required")
+}
+
+func TestMapKeyString(t *testing.T) {
+	type namedString string
+	type namedInt int8
+	type namedUint uint16
+
+	keys := []any{
+		"", "abc", "with space", "\xff\xfe", namedString("named"),
+		0, 7, 99, 100, -1, int64(-1 << 63), int8(-128), int16(300), int32(-7), int64(1 << 40), namedInt(5),
+		uint(0), uint8(255), uint16(65535), uint32(7), ^uint64(0), uintptr(42), namedUint(9),
+		stringerMapKey("s"), stringerIntMapKey(3), methodMapKey("m"),
+		1.5, float32(2.25), true, complex(1, 2), [2]int{1, 2}, struct{ A int }{1},
+	}
+
+	for _, k := range keys {
+		key := reflect.ValueOf(k)
+		Equal(t, mapKeyString(key), fmt.Sprintf("%v", key))
+	}
+}
+
+func TestDiveMapNaNKey(t *testing.T) {
+	// A NaN key is unequal to itself, so its value is only reachable by iterating the map.
+	validate := New()
+
+	errs := validate.Var(map[float64]string{math.NaN(): "x"}, "dive,required")
+	Equal(t, errs, nil)
+
+	errs = validate.Var(map[float64]string{math.NaN(): ""}, "dive,required")
+	AssertError(t, errs, "[NaN]", "[NaN]", "[NaN]", "[NaN]", "required")
+}
+
+func TestStructPartialExceptReuseFieldSet(t *testing.T) {
+	// The include/exclude set is reused across calls, so a field named in one call must
+	// not carry over into the next, whichever of StructPartial and StructExcept made it.
+	type Test struct {
+		A string `validate:"required"`
+		B string `validate:"required"`
+		C string `validate:"required"`
+	}
+
+	validate := New()
+	tst := &Test{}
+
+	for i := 0; i < 20; i++ {
+		got := errTagsByNamespace(t, validate.StructPartial(tst, "A", "B", "C"))
+		Equal(t, len(got), 3)
+
+		got = errTagsByNamespace(t, validate.StructPartial(tst, "A"))
+		Equal(t, got, map[string]string{"Test.A": "required"})
+
+		got = errTagsByNamespace(t, validate.StructExcept(tst, "B"))
+		Equal(t, got, map[string]string{"Test.A": "required", "Test.C": "required"})
+
+		got = errTagsByNamespace(t, validate.StructExcept(tst))
+		Equal(t, len(got), 3)
+
+		got = errTagsByNamespace(t, validate.StructPartial(tst, "C"))
+		Equal(t, got, map[string]string{"Test.C": "required"})
+	}
+}
+
+func TestOneOfParamCacheConcurrentFirstUse(t *testing.T) {
+	// Params are parsed and cached on first use; many goroutines seeing new params at
+	// once must each get the right values. Run with -race.
+	validate := New()
+
+	var wg sync.WaitGroup
+	failures := make(chan string, 64)
+	for g := 0; g < 8; g++ {
+		wg.Add(1)
+		go func(g int) {
+			defer wg.Done()
+			for i := 0; i < 50; i++ {
+				// shared across goroutines for the same i, distinct across i
+				val := fmt.Sprintf("concurrent-first-use-%d", i)
+				tag := "oneof=" + val + " 'other value'"
+				if err := validate.Var(val, tag); err != nil {
+					failures <- fmt.Sprintf("goroutine %d: %q rejected by %q: %v", g, val, tag, err)
+					return
+				}
+				if err := validate.Var("other value", tag); err != nil {
+					failures <- fmt.Sprintf("goroutine %d: quoted value rejected by %q: %v", g, tag, err)
+					return
+				}
+				if err := validate.Var("nope", tag); err == nil {
+					failures <- fmt.Sprintf("goroutine %d: %q accepted by %q", g, "nope", tag)
+					return
+				}
+			}
+		}(g)
+	}
+	wg.Wait()
+	close(failures)
+	for f := range failures {
+		t.Error(f)
+	}
+}
+
+func TestDiveMapChangedDuringValidation(t *testing.T) {
+	// A dive walks a map as a range statement would. These cases pin what that means
+	// when a validator changes the map it is being run over.
+	newMap := func(n int) map[string]string {
+		m := make(map[string]string, n)
+		for i := 0; i < n; i++ {
+			k := fmt.Sprintf("k%02d", i)
+			m[k] = k
+		}
+		return m
+	}
+
+	t.Run("entries removed before they are reached are skipped", func(t *testing.T) {
+		validate := New()
+		m := newMap(64)
+		seen := map[string]int{}
+		removed := map[string]bool{}
+		err := validate.RegisterValidation("prune", func(fl FieldLevel) bool {
+			current := fl.Field().String()
+			seen[current]++
+			if len(removed) == 0 {
+				for k := range m {
+					if k != current && len(removed) < 32 {
+						removed[k] = true
+						delete(m, k)
+					}
+				}
+			}
+			return true
+		})
+		Equal(t, err, nil)
+
+		Equal(t, validate.Var(m, "dive,required,prune"), nil)
+		Equal(t, len(m), 32)
+		Equal(t, len(seen), 32)
+		for k, n := range seen {
+			if n != 1 || removed[k] {
+				t.Fatalf("entry %q: validated %d times, removed=%v", k, n, removed[k])
+			}
+		}
+	})
+
+	t.Run("entries added during the dive are validated at most once", func(t *testing.T) {
+		validate := New()
+		m := newMap(8)
+		seen := map[string]int{}
+		added := false
+		err := validate.RegisterValidation("grow", func(fl FieldLevel) bool {
+			seen[fl.Field().String()]++
+			if !added {
+				added = true
+				for i := 0; i < 1000; i++ {
+					k := fmt.Sprintf("new%04d", i)
+					m[k] = k
+				}
+			}
+			return true
+		})
+		Equal(t, err, nil)
+
+		Equal(t, validate.Var(m, "dive,required,grow"), nil)
+		Equal(t, len(m), 1008)
+		for i := 0; i < 8; i++ {
+			// every entry present from the start is validated
+			Equal(t, seen[fmt.Sprintf("k%02d", i)], 1)
+		}
+		for k, n := range seen {
+			if n != 1 {
+				t.Fatalf("entry %q validated %d times", k, n)
+			}
+		}
+	})
+
+	t.Run("an entry is validated as it was when the dive reached it", func(t *testing.T) {
+		// its key validators cannot change the value its value validators receive
+		changes := map[string]func(m map[string]string, k string){
+			"deleted":  func(m map[string]string, k string) { delete(m, k) },
+			"replaced": func(m map[string]string, k string) { m[k] = "" },
+		}
+		for name, change := range changes {
+			validate := New()
+			m := newMap(8)
+			got := map[string]int{}
+			err := validate.RegisterValidation("change", func(fl FieldLevel) bool {
+				change(m, fl.Field().String())
+				return true
+			})
+			Equal(t, err, nil)
+			err = validate.RegisterValidation("record", func(fl FieldLevel) bool {
+				got[fl.Field().String()]++
+				return true
+			})
+			Equal(t, err, nil)
+
+			err = validate.Var(m, "dive,keys,change,endkeys,required,record")
+			if err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			Equal(t, len(got), 8)
+			for i := 0; i < 8; i++ {
+				if n := got[fmt.Sprintf("k%02d", i)]; n != 1 {
+					t.Fatalf("%s: value k%02d received %d times", name, i, n)
+				}
+			}
+		}
+	})
+
+	t.Run("a value changed before its entry is reached is validated as changed", func(t *testing.T) {
+		validate := New()
+		m := newMap(8)
+		changed := false
+		err := validate.RegisterValidation("blank", func(fl FieldLevel) bool {
+			if !changed {
+				changed = true
+				current := fl.Field().String()
+				for k := range m {
+					if k != current {
+						m[k] = ""
+					}
+				}
+			}
+			return true
+		})
+		Equal(t, err, nil)
+
+		errs := validate.Var(m, "dive,blank,required")
+		NotEqual(t, errs, nil)
+		Equal(t, len(errs.(ValidationErrors)), 7)
+	})
+}
+
+func TestOneOfParamCacheConcurrentDistinctParams(t *testing.T) {
+	// Each goroutine adds params that no other goroutine uses, all at the same time.
+	// The cache is copied on every insert, so an insert that copied a stale map would
+	// drop another goroutine's entry: every param must still be cached at the end.
+	const goroutines, perGoroutine = 8, 64
+
+	run := time.Now().UnixNano() // new params on every run, so -count repeats first use
+	first := func(g, i int) string { return fmt.Sprintf("distinct-%d-%d-%d", run, g, i) }
+	param := func(g, i int) string { return first(g, i) + " 'two words'" }
+
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	failures := make(chan string, goroutines)
+	for g := 0; g < goroutines; g++ {
+		wg.Add(1)
+		go func(g int) {
+			defer wg.Done()
+			<-start
+			for i := 0; i < perGoroutine; i++ {
+				vals := parseOneOfParam2(param(g, i))
+				if len(vals) != 2 || vals[0] != first(g, i) || vals[1] != "two words" {
+					failures <- fmt.Sprintf("goroutine %d: %q parsed as %q", g, param(g, i), vals)
+					return
+				}
+			}
+		}(g)
+	}
+	close(start)
+	wg.Wait()
+	close(failures)
+	for f := range failures {
+		t.Error(f)
+	}
+
+	cached := *oneofValsCache.Load()
+	for g := 0; g < goroutines; g++ {
+		for i := 0; i < perGoroutine; i++ {
+			vals, ok := cached[param(g, i)]
+			if !ok {
+				t.Fatalf("param %d of goroutine %d was dropped from the cache", i, g)
+			}
+			Equal(t, vals, []string{first(g, i), "two words"})
+		}
+	}
+}
+
+// valuerCalls counts the ValidatorValue calls made on the counted types below.
+var valuerCalls int
+
+type countedValuer struct{ pad int }
+
+func (countedValuer) ValidatorValue() any { valuerCalls++; return "inner" }
+
+type countedPtrValuer struct{ pad int }
+
+func (*countedPtrValuer) ValidatorValue() any { valuerCalls++; return "inner" }
+
+type countedTextValuer string
+
+func (countedTextValuer) ValidatorValue() any { valuerCalls++; return "inner" }
+
+type countedMapValuer map[string]string
+
+func (countedMapValuer) ValidatorValue() any { valuerCalls++; return "inner" }
+
+type valuerIn[T any] struct {
+	F T `validate:"probe"`
+}
+
+type valuerInSlice[T any] struct {
+	F []T `validate:"dive,probe"`
+}
+
+type valuerInArray[T any] struct {
+	F [1]T `validate:"dive,probe"`
+}
+
+type valuerInMap[T any] struct {
+	F map[string]T `validate:"dive,probe"`
+}
+
+func TestValuerUsedOnlyWhereImplemented(t *testing.T) {
+	// ValidatorValue is used exactly when the value reached implements Valuer: always for
+	// a value receiver, and only through a pointer for a pointer receiver. Where the value
+	// sits (a field, an element, a map value, an interface) and whether it is addressable
+	// make no difference.
+	validate := New()
+
+	var probed []reflect.Type
+	err := validate.RegisterValidation("probe", func(fl FieldLevel) bool {
+		probed = append(probed, fl.Field().Type())
+		return true
+	})
+	Equal(t, err, nil)
+
+	val, ptr := countedValuer{pad: 1}, countedPtrValuer{pad: 1}
+	text, kv := countedTextValuer("wrapper"), countedMapValuer{"k": "v"}
+
+	cases := []struct {
+		name   string
+		run    func() error
+		called bool
+	}{
+		{"value receiver: field, struct by value", func() error { return validate.Struct(valuerIn[countedValuer]{F: val}) }, true},
+		{"value receiver: field, struct by pointer", func() error { return validate.Struct(&valuerIn[countedValuer]{F: val}) }, true},
+		{"value receiver: pointer field", func() error { return validate.Struct(valuerIn[*countedValuer]{F: &val}) }, true},
+		{"value receiver: slice element", func() error { return validate.Struct(valuerInSlice[countedValuer]{F: []countedValuer{val}}) }, true},
+		{"value receiver: slice of pointers", func() error { return validate.Struct(valuerInSlice[*countedValuer]{F: []*countedValuer{&val}}) }, true},
+		{"value receiver: array element, struct by value", func() error { return validate.Struct(valuerInArray[countedValuer]{F: [1]countedValuer{val}}) }, true},
+		{"value receiver: array element, struct by pointer", func() error { return validate.Struct(&valuerInArray[countedValuer]{F: [1]countedValuer{val}}) }, true},
+		{"value receiver: map value", func() error {
+			return validate.Struct(valuerInMap[countedValuer]{F: map[string]countedValuer{"k": val}})
+		}, true},
+		{"value receiver: interface field", func() error { return validate.Struct(valuerIn[any]{F: val}) }, true},
+		{"value receiver: Var by value", func() error { return validate.Var(val, "probe") }, true},
+		{"value receiver: Var by pointer", func() error { return validate.Var(&val, "probe") }, true},
+
+		{"pointer receiver: field, struct by value", func() error { return validate.Struct(valuerIn[countedPtrValuer]{F: ptr}) }, false},
+		{"pointer receiver: field, struct by pointer", func() error { return validate.Struct(&valuerIn[countedPtrValuer]{F: ptr}) }, false},
+		{"pointer receiver: pointer field", func() error { return validate.Struct(valuerIn[*countedPtrValuer]{F: &ptr}) }, true},
+		{"pointer receiver: slice element", func() error { return validate.Struct(valuerInSlice[countedPtrValuer]{F: []countedPtrValuer{ptr}}) }, false},
+		{"pointer receiver: slice of pointers", func() error { return validate.Struct(valuerInSlice[*countedPtrValuer]{F: []*countedPtrValuer{&ptr}}) }, true},
+		{"pointer receiver: array element, struct by pointer", func() error { return validate.Struct(&valuerInArray[countedPtrValuer]{F: [1]countedPtrValuer{ptr}}) }, false},
+		{"pointer receiver: map value", func() error {
+			return validate.Struct(valuerInMap[countedPtrValuer]{F: map[string]countedPtrValuer{"k": ptr}})
+		}, false},
+		{"pointer receiver: map of pointers", func() error {
+			return validate.Struct(valuerInMap[*countedPtrValuer]{F: map[string]*countedPtrValuer{"k": &ptr}})
+		}, true},
+		{"pointer receiver: interface field holding a value", func() error { return validate.Struct(valuerIn[any]{F: ptr}) }, false},
+		{"pointer receiver: interface field holding a pointer", func() error { return validate.Struct(valuerIn[any]{F: &ptr}) }, true},
+		{"pointer receiver: Var by value", func() error { return validate.Var(ptr, "probe") }, false},
+		{"pointer receiver: Var by pointer", func() error { return validate.Var(&ptr, "probe") }, true},
+
+		{"string type: field, struct by value", func() error { return validate.Struct(valuerIn[countedTextValuer]{F: text}) }, true},
+		{"string type: field, struct by pointer", func() error { return validate.Struct(&valuerIn[countedTextValuer]{F: text}) }, true},
+		{"string type: slice element", func() error { return validate.Struct(valuerInSlice[countedTextValuer]{F: []countedTextValuer{text}}) }, true},
+		{"string type: map value", func() error {
+			return validate.Struct(valuerInMap[countedTextValuer]{F: map[string]countedTextValuer{"k": text}})
+		}, true},
+		{"string type: Var by value", func() error { return validate.Var(text, "probe") }, true},
+
+		{"map type: field, struct by value", func() error { return validate.Struct(valuerIn[countedMapValuer]{F: kv}) }, true},
+		{"map type: field, struct by pointer", func() error { return validate.Struct(&valuerIn[countedMapValuer]{F: kv}) }, true},
+		{"map type: slice element", func() error { return validate.Struct(valuerInSlice[countedMapValuer]{F: []countedMapValuer{kv}}) }, true},
+		{"map type: Var by value", func() error { return validate.Var(kv, "probe") }, true},
+	}
+
+	inner := reflect.TypeOf("")
+	for _, c := range cases {
+		valuerCalls, probed = 0, nil
+		if err := c.run(); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		sawInner := false
+		for _, typ := range probed {
+			sawInner = sawInner || typ == inner
+		}
+		if c.called && (valuerCalls != 1 || len(probed) != 1 || !sawInner) {
+			t.Fatalf("%s: want ValidatorValue used once, got %d calls and validators saw %v", c.name, valuerCalls, probed)
+		}
+		if !c.called && (valuerCalls != 0 || sawInner) {
+			t.Fatalf("%s: want ValidatorValue unused, got %d calls and validators saw %v", c.name, valuerCalls, probed)
+		}
+	}
+
+	// a nil pointer is never asked for its value
+	valuerCalls = 0
+	NotEqual(t, validate.Struct(valuerIn[*countedValuer]{}), nil)
+	Equal(t, valuerCalls, 0)
 }
