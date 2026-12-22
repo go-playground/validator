@@ -406,6 +406,11 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 			override:    false,
 		},
 		{
+			tag:         "bcp47_strict_language_tag",
+			translation: "{0} harus berupa tag bahasa BCP 47 yang valid",
+			override:    false,
+		},
+		{
 			tag:         "bcp47_language_tag",
 			translation: "{0} harus berupa tag bahasa BCP 47 yang valid",
 			override:    false,
@@ -631,6 +636,16 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 		{
 			tag:         "uuid_rfc4122",
 			translation: "{0} harus berupa UUID RFC4122 yang valid",
+			override:    false,
+		},
+		{
+			tag:         "uuid7",
+			translation: "{0} harus berupa UUID versi 7 yang valid",
+			override:    false,
+		},
+		{
+			tag:         "validateFn",
+			translation: "{0} harus berupa objek yang valid",
 			override:    false,
 		},
 		{
