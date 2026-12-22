@@ -593,6 +593,7 @@ func TestFormatTagsTranslations(t *testing.T) {
 		Base64RawURL               string `validate:"base64rawurl"`
 		BIC                        string `validate:"bic"`
 		BCP47Lang                  string `validate:"bcp47_language_tag"`
+		BCP47StrictLang            string `validate:"bcp47_strict_language_tag"`
 		BTCAddr                    string `validate:"btc_addr"`
 		BTCAddrBech32              string `validate:"btc_addr_bech32"`
 		CreditCard                 string `validate:"credit_card"`
@@ -637,6 +638,7 @@ func TestFormatTagsTranslations(t *testing.T) {
 		UUID5                      string `validate:"uuid5"`
 		UUID5RFC4122               string `validate:"uuid5_rfc4122"`
 		UUIDRFC4122                string `validate:"uuid_rfc4122"`
+		UUID7                      string `validate:"uuid7"`
 		MD4                        string `validate:"md4"`
 		MD5                        string `validate:"md5"`
 		SHA256                     string `validate:"sha256"`
@@ -690,6 +692,10 @@ func TestFormatTagsTranslations(t *testing.T) {
 		{
 			ns:       "TestFormatTags.BCP47Lang",
 			expected: "BCP47Lang harus berupa tag bahasa BCP 47 yang valid",
+		},
+		{
+			ns:       "TestFormatTags.BCP47StrictLang",
+			expected: "BCP47StrictLang harus berupa tag bahasa BCP 47 yang valid",
 		},
 		{
 			ns:       "TestFormatTags.BTCAddr",
@@ -866,6 +872,10 @@ func TestFormatTagsTranslations(t *testing.T) {
 		{
 			ns:       "TestFormatTags.UUIDRFC4122",
 			expected: "UUIDRFC4122 harus berupa UUID RFC4122 yang valid",
+		},
+		{
+			ns:       "TestFormatTags.UUID7",
+			expected: "UUID7 harus berupa UUID versi 7 yang valid",
 		},
 		{
 			ns:       "TestFormatTags.MD4",
