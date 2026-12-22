@@ -168,8 +168,8 @@ type fieldError struct {
 	actualTag      string
 	ns             string
 	structNs       string
-	fieldLen       uint8
-	structfieldLen uint8
+	fieldLen       int
+	structfieldLen int
 	value          interface{}
 	param          string
 	kind           reflect.Kind
@@ -202,7 +202,7 @@ func (fe *fieldError) StructNamespace() string {
 // Field returns the field's name with the tag name taking precedence over the
 // field's actual name.
 func (fe *fieldError) Field() string {
-	return fe.ns[len(fe.ns)-int(fe.fieldLen):]
+	return fe.ns[len(fe.ns)-fe.fieldLen:]
 	// // return fe.field
 	// fld := fe.ns[len(fe.ns)-int(fe.fieldLen):]
 
@@ -218,7 +218,7 @@ func (fe *fieldError) Field() string {
 // StructField returns the field's actual name from the struct, when able to determine.
 func (fe *fieldError) StructField() string {
 	// return fe.structField
-	return fe.structNs[len(fe.structNs)-int(fe.structfieldLen):]
+	return fe.structNs[len(fe.structNs)-fe.structfieldLen:]
 }
 
 // Value returns the actual field's value in case needed for creating the error
