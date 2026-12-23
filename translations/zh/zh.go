@@ -1028,6 +1028,16 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 			override:    false,
 		},
 		{
+			tag:         "alphaspace",
+			translation: "{0}只能包含英文字母和空格",
+			override:    false,
+		},
+		{
+			tag:         "alphanumspace",
+			translation: "{0}只能包含英文字母、数字和空格",
+			override:    false,
+		},
+		{
 			tag:         "alphanumunicode",
 			translation: "{0}只能包含字母数字和Unicode字符",
 			override:    false,
@@ -1420,6 +1430,11 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 
 				return t
 			},
+		},
+		{
+			tag:         "unique",
+			translation: "{0}必须包含唯一值",
+			override:    false,
 		},
 		{
 			tag:         "image",

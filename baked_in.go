@@ -268,8 +268,22 @@ var (
 	}
 )
 
+type paramListKind uint8
+
+const (
+	paramValues paramListKind = iota
+	paramFields
+	paramFieldValuePairs
+)
+
+// The same text can be a field name in required_with and a value in oneof.
+type paramCacheKey struct {
+	text string
+	kind paramListKind
+}
+
 var (
-	oneofValsCache       = map[string][]string{}
+	oneofValsCache       = map[paramCacheKey][]string{}
 	oneofValsCacheRWLock = sync.RWMutex{}
 
 	// BCP47 language tag
@@ -300,21 +314,31 @@ var (
 	}, ""))
 )
 
-func parseOneOfParam2(s string) []string {
+func parseOneOfParam2(s string, kind paramListKind) []string {
+	key := paramCacheKey{s, kind}
 	oneofValsCacheRWLock.RLock()
-	vals, ok := oneofValsCache[s]
+	vals, ok := oneofValsCache[key]
 	oneofValsCacheRWLock.RUnlock()
 	if !ok {
 		oneofValsCacheRWLock.Lock()
 		vals = splitParamsRegex().FindAllString(s, -1)
 		for i := 0; i < len(vals); i++ {
-			if len(vals[i]) >= 2 && vals[i][0] == '\'' && vals[i][len(vals[i])-1] == '\'' {
-				vals[i] = strings.ReplaceAll(vals[i][1:len(vals[i])-1], "''", "'")
+			v := vals[i]
+			if len(v) >= 2 && v[0] == '\'' && v[len(v)-1] == '\'' {
+				if kind == paramFieldValuePairs && i%2 == 1 {
+					// The field type determines whether 0x27 means an apostrophe or 39.
+					continue
+				}
+				v = v[1 : len(v)-1]
+				if kind == paramValues {
+					v = strings.ReplaceAll(v, "0x27", "'")
+				}
+				vals[i] = v
 			} else {
-				vals[i] = strings.ReplaceAll(vals[i], "'", "")
+				vals[i] = strings.ReplaceAll(v, "'", "")
 			}
 		}
-		oneofValsCache[s] = vals
+		oneofValsCache[key] = vals
 		oneofValsCacheRWLock.Unlock()
 	}
 	return vals
@@ -333,7 +357,7 @@ func isHTML(fl FieldLevel) bool {
 }
 
 func isOneOf(fl FieldLevel) bool {
-	vals := parseOneOfParam2(fl.Param())
+	vals := parseOneOfParam2(fl.Param(), paramValues)
 
 	field := fl.Field()
 
@@ -354,7 +378,7 @@ func isOneOf(fl FieldLevel) bool {
 
 // isOneOfCI is the validation function for validating if the current field's value is one of the provided string values (case insensitive).
 func isOneOfCI(fl FieldLevel) bool {
-	vals := parseOneOfParam2(fl.Param())
+	vals := parseOneOfParam2(fl.Param(), paramValues)
 	field := fl.Field()
 
 	if field.Kind() != reflect.String {
@@ -381,8 +405,9 @@ func isUnique(fl FieldLevel) bool {
 	field := fl.Field()
 	param := fl.Param()
 
-	// sentinel used as map key for nil values
-	var nilKey = struct{}{}
+	// A named type keeps nil distinct from legitimate struct{} values.
+	type uniqueNilKey struct{}
+	nilKey := uniqueNilKey{}
 
 	switch field.Kind() {
 	case reflect.Slice, reflect.Array:
@@ -507,9 +532,17 @@ func isMAC(fl FieldLevel) bool {
 
 // isCIDRv4 is the validation function for validating if the field's value is a valid v4 CIDR address.
 func isCIDRv4(fl FieldLevel) bool {
-	ip, net, err := net.ParseCIDR(fl.Field().String())
+	ip, ipNet, err := net.ParseCIDR(fl.Field().String())
+	if err != nil {
+		return false
+	}
 
-	return err == nil && ip.To4() != nil && net.IP.Equal(ip)
+	// Accept only native IPv4 CIDR notation: IPv4-mapped IPv6 forms
+	// like ::ffff:192.168.0.1/120 have a non-nil To4() but a 16-byte
+	// network IP, so the length check rejects them.
+	return ip.To4() != nil &&
+		ipNet.IP.To4() != nil &&
+		len(ipNet.IP) == net.IPv4len
 }
 
 // isCIDRv6 is the validation function for validating if the field's value is a valid v6 CIDR address.
@@ -893,7 +926,7 @@ func isBitcoinAddress(fl FieldLevel) bool {
 	return validchecksum == computedchecksum
 }
 
-// isBitcoinBech32Address is the validation function for validating if the field's value is a valid bech32 btc address
+// isBitcoinBech32Address is the validation function for validating if the field's value is a valid bech32/bech32m btc address
 func isBitcoinBech32Address(fl FieldLevel) bool {
 	address := fl.Field().String()
 
@@ -948,25 +981,46 @@ func isBitcoinBech32Address(fl FieldLevel) bool {
 		}
 	}
 
-	if p != 1 {
+	// BIP-173 requires Bech32 (constant 1) for witness version 0;
+	// BIP-350 requires Bech32m (constant 0x2bc830a3) for witness versions 1-16.
+	const (
+		bech32Const  = 1
+		bech32mConst = 0x2bc830a3
+	)
+
+	expectedConst := bech32Const
+	if ver != 0 {
+		expectedConst = bech32mConst
+	}
+
+	if p != expectedConst {
 		return false
 	}
 
 	b := uint(0)
 	acc := 0
-	mv := (1 << 5) - 1
-	var sw []int
+	const (
+		maxv   = (1 << 8) - 1
+		maxAcc = (1 << (5 + 8 - 1)) - 1
+	)
+	swLen := 0
 
 	for _, v := range dp[1 : len(dp)-6] {
-		acc = (acc << 5) | v
+		acc = ((acc << 5) | v) & maxAcc
 		b += 5
 		for b >= 8 {
 			b -= 8
-			sw = append(sw, (acc>>b)&mv)
+			swLen++
 		}
 	}
 
-	if len(sw) < 2 || len(sw) > 40 {
+	// Mirror the BIP-173 / BIP-350 convertbits (5-to-8-bit, pad=false) rule:
+	// reject any non-zero padding bits (lengths with >= 5 leftover bits are already excluded above).
+	if ((acc << (8 - b)) & maxv) != 0 {
+		return false
+	}
+
+	if swLen < 2 || swLen > 40 {
 		return false
 	}
 
@@ -1504,7 +1558,7 @@ func isPostcodeByIso3166Alpha2(fl FieldLevel) bool {
 // example: `postcode_iso3166_alpha2_field=CountryCode`
 func isPostcodeByIso3166Alpha2Field(fl FieldLevel) bool {
 	field := fl.Field()
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFields)
 
 	if len(params) != 1 {
 		return false
@@ -2090,6 +2144,13 @@ func requireCheckFieldValue(
 		return defaultNotFoundValue
 	}
 
+	if len(value) >= 2 && value[0] == '\'' && value[len(value)-1] == '\'' {
+		value = value[1 : len(value)-1]
+		if kind == reflect.String {
+			value = strings.ReplaceAll(value, "0x27", "'")
+		}
+	}
+
 	switch kind {
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
 		return field.Int() == asInt(value)
@@ -2130,7 +2191,7 @@ func requireCheckFieldValue(
 // requiredIf is the validation function
 // The field under validation must be present and not empty only if all the other specified fields are equal to the value following with the specified field.
 func requiredIf(fl FieldLevel) bool {
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFieldValuePairs)
 	if len(params)%2 != 0 {
 		panic(fmt.Sprintf("Bad param number for required_if %s", fl.FieldName()))
 	}
@@ -2154,7 +2215,7 @@ func requiredIf(fl FieldLevel) bool {
 // excludedIf is the validation function
 // The field under validation must not be present or is empty only if all the other specified fields are equal to the value following with the specified field.
 func excludedIf(fl FieldLevel) bool {
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFieldValuePairs)
 	if len(params)%2 != 0 {
 		panic(fmt.Sprintf("Bad param number for excluded_if %s", fl.FieldName()))
 	}
@@ -2170,7 +2231,7 @@ func excludedIf(fl FieldLevel) bool {
 // requiredUnless is the validation function
 // The field under validation must be present and not empty only unless all the other specified fields are equal to the value following with the specified field.
 func requiredUnless(fl FieldLevel) bool {
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFieldValuePairs)
 	if len(params)%2 != 0 {
 		panic(fmt.Sprintf("Bad param number for required_unless %s", fl.FieldName()))
 	}
@@ -2186,7 +2247,7 @@ func requiredUnless(fl FieldLevel) bool {
 // skipUnless is the validation function
 // The field under validation must be present and not empty only unless all the other specified fields are equal to the value following with the specified field.
 func skipUnless(fl FieldLevel) bool {
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFieldValuePairs)
 	if len(params)%2 != 0 {
 		panic(fmt.Sprintf("Bad param number for skip_unless %s", fl.FieldName()))
 	}
@@ -2201,7 +2262,7 @@ func skipUnless(fl FieldLevel) bool {
 // excludedUnless is the validation function
 // The field under validation must not be present or is empty unless all the other specified fields are equal to the value following with the specified field.
 func excludedUnless(fl FieldLevel) bool {
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFieldValuePairs)
 	if len(params)%2 != 0 {
 		panic(fmt.Sprintf("Bad param number for excluded_unless %s", fl.FieldName()))
 	}
@@ -2217,7 +2278,7 @@ func excludedUnless(fl FieldLevel) bool {
 // excludedWith is the validation function
 // The field under validation must not be present or is empty if any of the other specified fields are present.
 func excludedWith(fl FieldLevel) bool {
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFields)
 	for _, param := range params {
 		if !requireCheckFieldKind(fl, param, true) {
 			return !hasValue(fl)
@@ -2229,7 +2290,7 @@ func excludedWith(fl FieldLevel) bool {
 // requiredWith is the validation function
 // The field under validation must be present and not empty only if any of the other specified fields are present.
 func requiredWith(fl FieldLevel) bool {
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFields)
 	for _, param := range params {
 		if !requireCheckFieldKind(fl, param, true) {
 			return hasValue(fl)
@@ -2241,7 +2302,7 @@ func requiredWith(fl FieldLevel) bool {
 // excludedWithAll is the validation function
 // The field under validation must not be present or is empty if all of the other specified fields are present.
 func excludedWithAll(fl FieldLevel) bool {
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFields)
 	for _, param := range params {
 		if requireCheckFieldKind(fl, param, true) {
 			return true
@@ -2253,7 +2314,7 @@ func excludedWithAll(fl FieldLevel) bool {
 // requiredWithAll is the validation function
 // The field under validation must be present and not empty only if all of the other specified fields are present.
 func requiredWithAll(fl FieldLevel) bool {
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFields)
 	for _, param := range params {
 		if requireCheckFieldKind(fl, param, true) {
 			return true
@@ -2265,7 +2326,7 @@ func requiredWithAll(fl FieldLevel) bool {
 // excludedWithout is the validation function
 // The field under validation must not be present or is empty when any of the other specified fields are not present.
 func excludedWithout(fl FieldLevel) bool {
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFields)
 	for _, param := range params {
 		if requireCheckFieldKind(fl, param, true) {
 			return !hasValue(fl)
@@ -2277,7 +2338,7 @@ func excludedWithout(fl FieldLevel) bool {
 // requiredWithout is the validation function
 // The field under validation must be present and not empty only when any of the other specified fields are not present.
 func requiredWithout(fl FieldLevel) bool {
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFields)
 	for _, param := range params {
 		if requireCheckFieldKind(fl, param, true) {
 			return hasValue(fl)
@@ -2289,7 +2350,7 @@ func requiredWithout(fl FieldLevel) bool {
 // excludedWithoutAll is the validation function
 // The field under validation must not be present or is empty when all of the other specified fields are not present.
 func excludedWithoutAll(fl FieldLevel) bool {
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFields)
 	for _, param := range params {
 		if !requireCheckFieldKind(fl, param, true) {
 			return true
@@ -2301,7 +2362,7 @@ func excludedWithoutAll(fl FieldLevel) bool {
 // requiredWithoutAll is the validation function
 // The field under validation must be present and not empty only when all of the other specified fields are not present.
 func requiredWithoutAll(fl FieldLevel) bool {
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFields)
 	for _, param := range params {
 		if !requireCheckFieldKind(fl, param, true) {
 			return true
@@ -2899,6 +2960,10 @@ func isIP4Addr(fl FieldLevel) bool {
 	val := fl.Field().String()
 
 	if idx := strings.LastIndex(val, ":"); idx != -1 {
+		if idx == len(val)-1 {
+			return false
+		}
+
 		val = val[0:idx]
 	}
 
@@ -2911,7 +2976,11 @@ func isIP6Addr(fl FieldLevel) bool {
 	val := fl.Field().String()
 
 	if idx := strings.LastIndex(val, ":"); idx != -1 {
-		if idx != 0 && val[idx-1:idx] == "]" {
+		if idx >= 2 && val[idx-1:idx] == "]" {
+			if idx == len(val)-1 {
+				return false
+			}
+
 			val = val[1 : idx-1]
 		}
 	}
@@ -3421,10 +3490,42 @@ func isBCP47StrictLanguageTag(fl FieldLevel) bool {
 		}
 	}
 
+	//  extension     = singleton 1*("-" (2*8alphanum))
+	//  RFC 5646 section 2.2.6: each singleton MUST appear at most once per tag.
+	//  Group 6 excludes private-use (-x-...) and only matches 1-char singletons
+	//  followed by 2..8-char subtags, so "-<char>-" uniquely marks the next extension.
 	if extension != "" {
-		_, err := language.ParseExtension(extension)
-		if err != nil {
-			return false
+		var seen uint64
+		start := 0
+		for i := 1; i <= len(extension); i++ {
+			if i < len(extension) && !(extension[i] == '-' && i+2 < len(extension) && extension[i+2] == '-') {
+				continue
+			}
+
+			ext := extension[start:i]
+			singleton := ext[0]
+			var shift byte
+			switch {
+			case singleton >= '0' && singleton <= '9':
+				shift = singleton - '0'
+			case singleton >= 'a' && singleton <= 'z':
+				shift = 10 + singleton - 'a'
+			default:
+				// Unreachable for bcp47LanguageTagRe group 6; kept defensively.
+				return false
+			}
+			bit := uint64(1) << shift
+			if seen&bit != 0 {
+				return false
+			}
+			seen |= bit
+
+			// Validate extension-specific rules (e.g., RFC 6067 'u' / RFC 6497 't').
+			if _, err := language.ParseExtension(ext); err != nil {
+				return false
+			}
+
+			start = i + 1
 		}
 	}
 

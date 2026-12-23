@@ -1170,3 +1170,15 @@ func BenchmarkBCP47Variants(b *testing.B) {
 		})
 	}
 }
+
+func BenchmarkBCP47Extensions(b *testing.B) {
+	v := New()
+	for _, tag := range []string{"en-US", "en-a-bbb", "en-a-bbb-b-ccc", "en-a-bbb-a-ccc"} {
+		b.Run(tag, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				_ = v.Var(tag, "bcp47_strict_language_tag")
+			}
+		})
+	}
+}

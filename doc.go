@@ -184,6 +184,15 @@ so the above will become excludesall=0x7C
 		Field `validate:"excludesall=0x7C"` // GOOD! Use the UTF-8 hex representation.
 	}
 
+Both escapes work in the parameter of any tag, not just excludesall. For example,
+inside a quoted oneof option:
+
+	type Test struct {
+		Status string `validate:"oneof=active 'inactive0x2Cactive'"`
+	}
+
+This accepts either "active" or "inactive,active".
+
 # Build tags
 
 The library provides a build tag for build size optimizations. If you are not using
@@ -539,12 +548,14 @@ For strings, ints, and uints, oneof will ensure that the value
 is one of the values in the parameter.  The parameter should be
 a list of values separated by whitespace. Values may be
 strings or numbers. To match strings with spaces in them, include
-the target string between single quotes. A literal single quote inside a quoted
-value is escaped by doubling it. Kind of like an 'enum'.
+the target string between single quotes. Within a quoted value, use 0x27
+for a literal single quote. This also works in quoted string comparisons
+such as required_if=Stage 'Churn0x27s Reason'. Field names and unquoted
+values keep the literal text 0x27.
 
 	Usage: oneof=red green
 	       oneof='red green' 'blue yellow'
-	       oneof='Churn''s Reason' other
+	       oneof='Churn0x27s Reason' other
 	       oneof=5 7 9
 
 # One Of Case Insensitive
@@ -1088,10 +1099,11 @@ P2PKH, P2SH and performs checksum validation.
 
 	Usage: btc_addr
 
-Bitcoin Bech32 Address (segwit)
+Bitcoin Bech32/Bech32m Address (SegWit / Taproot)
 
-This validates that a string value contains a valid bitcoin Bech32 address as defined
-by bip-0173 (https://github.com/bitcoin/bips/blob/master/bip-0173.mediawiki)
+This validates that a string value contains a valid bitcoin Bech32 or Bech32m address as defined
+by bip-0173 (https://github.com/bitcoin/bips/blob/master/bip-0173.mediawiki) and
+bip-0350 (https://github.com/bitcoin/bips/blob/master/bip-0350.mediawiki).
 Special thanks to Pieter Wuille for providing reference implementations.
 
 	Usage: btc_addr_bech32
