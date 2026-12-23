@@ -15795,6 +15795,18 @@ func TestMongoDBConnectionStringFormatValidation(t *testing.T) {
 		{"mongodb+srv://username:password@localhost", "mongodb_connection_string", true},
 		{"mongodb+srv://username:password@localhost:27017", "mongodb_connection_string", true},
 		{"mongodb+srv://username:password@localhost:27017,192.0.0.7,192.0.0.9:27018,server.example.com", "mongodb_connection_string", true},
+		{"mongodb://username:password@localhost:27017/database?authMechanism=SCRAM-SHA-256", "mongodb_connection_string", true},
+		{"mongodb://localhost:27017/database?replicaSet=my-rs", "mongodb_connection_string", true},
+		{"mongodb://localhost:27017/database?replicaSet=rs_0&appName=my%20app", "mongodb_connection_string", true},
+		{"mongodb://localhost:27017/database?compressors=snappy,zlib", "mongodb_connection_string", true},
+		{"mongodb://localhost:27017/database?readPreference=secondary&readPreferenceTags=dc:ny,rack:1", "mongodb_connection_string", true},
+		{"mongodb://localhost:27017/database?tls=true&tlsCAFile=/etc/ssl/ca.pem", "mongodb_connection_string", true},
+		{"mongodb://localhost:27017/database?replicaSet=", "mongodb_connection_string", false},
+		{"mongodb://localhost:27017/database?ssl=true&replicaSet=", "mongodb_connection_string", false},
+		{"mongodb://localhost:27017/database?appName=my app", "mongodb_connection_string", false},
+		{"mongodb://localhost:27017/database?appName=%zz", "mongodb_connection_string", false},
+		{"mongodb://localhost:27017/database?ssl=true&appName=%2", "mongodb_connection_string", false},
+		{"mongodb://localhost:27017/database?appName=my@app", "mongodb_connection_string", false},
 	}
 
 	validate := New()
