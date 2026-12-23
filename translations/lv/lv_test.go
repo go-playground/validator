@@ -5,15 +5,15 @@ import (
 	"time"
 
 	. "github.com/go-playground/assert/v2"
-	english "github.com/go-playground/locales/en"
+	latvian "github.com/go-playground/locales/lv"
 	ut "github.com/go-playground/universal-translator"
 	"github.com/go-playground/validator/v10"
 )
 
 func TestTranslations(t *testing.T) {
-	eng := english.New()
-	uni := ut.New(eng, eng)
-	trans, _ := uni.GetTranslator("en")
+	locale := latvian.New()
+	uni := ut.New(locale, locale)
+	trans, _ := uni.GetTranslator("lv")
 
 	validate := validator.New()
 
@@ -481,7 +481,7 @@ func TestTranslations(t *testing.T) {
 		},
 		{
 			ns:       "Test.GteNumber",
-			expected: "GteNumber jābūt 5.56 vai lielākam",
+			expected: "GteNumber jābūt 5,56 vai lielākam",
 		},
 		{
 			ns:       "Test.GteMultiple",
@@ -497,7 +497,7 @@ func TestTranslations(t *testing.T) {
 		},
 		{
 			ns:       "Test.GtNumber",
-			expected: "GtNumber jābūt lielākam par 5.56",
+			expected: "GtNumber jābūt lielākam par 5,56",
 		},
 		{
 			ns:       "Test.GtMultiple",
@@ -513,7 +513,7 @@ func TestTranslations(t *testing.T) {
 		},
 		{
 			ns:       "Test.LteNumber",
-			expected: "LteNumber jābūt 5.56 vai mazākam",
+			expected: "LteNumber jābūt 5,56 vai mazākam",
 		},
 		{
 			ns:       "Test.LteMultiple",
@@ -529,7 +529,7 @@ func TestTranslations(t *testing.T) {
 		},
 		{
 			ns:       "Test.LtNumber",
-			expected: "LtNumber jābūt mazākam par 5.56",
+			expected: "LtNumber jābūt mazākam par 5,56",
 		},
 		{
 			ns:       "Test.LtMultiple",
@@ -569,7 +569,7 @@ func TestTranslations(t *testing.T) {
 		},
 		{
 			ns:       "Test.MaxNumber",
-			expected: "MaxNumber vērtībai jābūt 1,113.00 vai mazākai",
+			expected: "MaxNumber vērtībai jābūt 1 113,00 vai mazākai",
 		},
 		{
 			ns:       "Test.MaxMultiple",
@@ -581,7 +581,7 @@ func TestTranslations(t *testing.T) {
 		},
 		{
 			ns:       "Test.MinNumber",
-			expected: "MinNumber vērtībai jābūt 1,113.00 vai lielākai",
+			expected: "MinNumber vērtībai jābūt 1 113,00 vai lielākai",
 		},
 		{
 			ns:       "Test.MinMultiple",
@@ -593,7 +593,7 @@ func TestTranslations(t *testing.T) {
 		},
 		{
 			ns:       "Test.LenNumber",
-			expected: "LenNumber vērtībai jābūt 1,113.00",
+			expected: "LenNumber vērtībai jābūt 1 113,00",
 		},
 		{
 			ns:       "Test.LenMultiple",
@@ -709,5 +709,47 @@ func TestTranslations(t *testing.T) {
 
 		NotEqual(t, fe, nil)
 		Equal(t, tt.expected, fe.Translate(trans))
+	}
+}
+
+func TestTranslationsZeroPluralForm(t *testing.T) {
+	locale := latvian.New()
+	uni := ut.New(locale, locale)
+	trans, _ := uni.GetTranslator("lv")
+
+	validate := validator.New()
+
+	err := RegisterDefaultTranslations(validate, trans)
+	Equal(t, err, nil)
+
+	str := "a"
+	items := []string{"a"}
+
+	// Latvian uses the zero plural form for 0, 10, 11-19, 20, 30 and so on.
+	tests := []struct {
+		value    any
+		tag      string
+		expected string
+	}{
+		{str, "len=11", " garumam jābūt 11 rakstu zīmes"},
+		{items, "len=10", " vērtībai jāsatur 10 elementi"},
+		{str, "min=10", " garumam jābūt minimums 10 rakstu zīmes"},
+		{items, "min=12", " jāsatur minimums 12 elementi"},
+		{str, "max=0", " vērtība pārsniedz maksimālo garumu 0 rakstu zīmes"},
+		{items, "max=0", " jāsatur maksimums 0 elementi"},
+		{str, "lt=0", " garumam jābūt mazākam par 0 rakstu zīmēm"},
+		{items, "lt=0", " jāsatur mazāk par 0 elementiem"},
+		{str, "lte=0", " garumam jābūt maksimums 0 rakstu zīmes"},
+		{items, "lte=0", " jāsatur maksimums 0 elementi"},
+		{str, "gt=10", " ir jābūt garākam par 10 rakstu zīmēm"},
+		{items, "gt=20", " jāsatur vairāk par 20 elementiem"},
+		{str, "gte=30", " garumam jābūt minimums 30 rakstu zīmes"},
+		{items, "gte=11", " jāsatur minimums 11 elementi"},
+	}
+
+	for _, tt := range tests {
+		errs, ok := validate.Var(tt.value, tt.tag).(validator.ValidationErrors)
+		Equal(t, ok, true)
+		Equal(t, tt.expected, errs[0].Translate(trans))
 	}
 }
