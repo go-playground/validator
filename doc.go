@@ -174,14 +174,6 @@ so the above will become excludesall=0x2C.
 		Field `validate:"excludesall=0x2C"` // GOOD! Use the UTF-8 hex representation.
 	}
 
-The same escape can be used inside a quoted oneof option:
-
-	type Test struct {
-		Status string `validate:"oneof=active 'inactive0x2Cactive'"`
-	}
-
-This accepts either "active" or "inactive,active".
-
 Pipe ("|") is the 'or' validation tags deparator. If you wish to
 have a pipe included within the parameter i.e. excludesall=| you will need to
 use the UTF-8 hex representation 0x7C, which is replaced in the code as a pipe,
@@ -191,6 +183,18 @@ so the above will become excludesall=0x7C
 		Field `validate:"excludesall=|"`    // BAD! Do not include a pipe!
 		Field `validate:"excludesall=0x7C"` // GOOD! Use the UTF-8 hex representation.
 	}
+
+Both escapes work in the parameter of any tag, not just excludesall. For example,
+inside a quoted oneof option:
+
+	type Test struct {
+		Status string `validate:"oneof=active 'inactive0x2Cactive'"`
+	}
+
+This accepts either "active" or "inactive,active".
+
+Only 0x2C and 0x7C are replaced, and they must be written exactly as shown;
+other hex values, and the lowercase forms 0x2c and 0x7c, are left as is.
 
 # Build tags
 
