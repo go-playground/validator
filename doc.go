@@ -193,9 +193,6 @@ inside a quoted oneof option:
 
 This accepts either "active" or "inactive,active".
 
-Only 0x2C and 0x7C are replaced, and they must be written exactly as shown;
-other hex values, and the lowercase forms 0x2c and 0x7c, are left as is.
-
 # Build tags
 
 The library provides a build tag for build size optimizations. If you are not using
