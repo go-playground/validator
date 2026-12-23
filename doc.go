@@ -1308,37 +1308,43 @@ This validates that a string value contains a valid v6 CIDR Address.
 
 # Transmission Control Protocol Address TCP
 
-This validates that a string value contains a valid resolvable TCP Address.
+This validates that a string value contains a valid resolvable TCP Address,
+e.g. "127.0.0.1:80" or "[::1]:80". The host must be an IP address and the port must not be empty.
 
 	Usage: tcp_addr
 
 # Transmission Control Protocol Address TCPv4
 
-This validates that a string value contains a valid resolvable v4 TCP Address.
+This validates that a string value contains a valid resolvable v4 TCP Address,
+e.g. "127.0.0.1:80". The host must be an IP address and the port must not be empty.
 
 	Usage: tcp4_addr
 
 # Transmission Control Protocol Address TCPv6
 
-This validates that a string value contains a valid resolvable v6 TCP Address.
+This validates that a string value contains a valid resolvable v6 TCP Address,
+e.g. "[::1]:80". The host must be an IP address and the port must not be empty.
 
 	Usage: tcp6_addr
 
 # User Datagram Protocol Address UDP
 
-This validates that a string value contains a valid resolvable UDP Address.
+This validates that a string value contains a valid resolvable UDP Address,
+e.g. "127.0.0.1:80" or "[::1]:80". The host must be an IP address and the port must not be empty.
 
 	Usage: udp_addr
 
 # User Datagram Protocol Address UDPv4
 
-This validates that a string value contains a valid resolvable v4 UDP Address.
+This validates that a string value contains a valid resolvable v4 UDP Address,
+e.g. "127.0.0.1:80". The host must be an IP address and the port must not be empty.
 
 	Usage: udp4_addr
 
 # User Datagram Protocol Address UDPv6
 
-This validates that a string value contains a valid resolvable v6 UDP Address.
+This validates that a string value contains a valid resolvable v6 UDP Address,
+e.g. "[::1]:80". The host must be an IP address and the port must not be empty.
 
 	Usage: udp6_addr
 
