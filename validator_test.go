@@ -11674,6 +11674,14 @@ func TestUniqueValidation(t *testing.T) {
 		{[]*string{stringPtr("a"), stringPtr("a")}, false},
 		{[]*float64{float64Ptr(1), float64Ptr(1)}, false},
 		{[]*int{intPtr(1), intPtr(1)}, false},
+		// Elements whose type cannot be a map key
+		{[][]string{{"a"}, {"b"}}, true},
+		{[][]string{{"a"}, {"a"}}, false},
+		{[][]byte{[]byte("a"), []byte("b")}, true},
+		{[]map[string]string{{"one": "a"}, {"one": "b"}}, true},
+		{[]map[string]string{{"one": "a"}, {"one": "a"}}, false},
+		{[]struct{ A []string }{{A: []string{"x"}}, {A: []string{"y"}}}, true},
+		{[]struct{ A []string }{{A: []string{"x"}}, {A: []string{"x"}}}, false},
 		// Maps
 		{map[string]string{"one": "a", "two": "b"}, true},
 		{map[string]int{"one": 1, "two": 2}, true},
@@ -11691,6 +11699,9 @@ func TestUniqueValidation(t *testing.T) {
 		{map[string]*int{"one": intPtr(1), "two": intPtr(2)}, true},
 		{map[string]*float64{"one": float64Ptr(1.1), "two": float64Ptr(1.1)}, false},
 		{map[string]*float64{"one": float64Ptr(1.1), "two": float64Ptr(1.2)}, true},
+		// Values whose type cannot be a map key
+		{map[string][]string{"one": {"a"}, "two": {"b"}}, true},
+		{map[string][]string{"one": {"a"}, "two": {"a"}}, false},
 	}
 
 	validate := New()

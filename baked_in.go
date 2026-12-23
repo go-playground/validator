@@ -372,6 +372,32 @@ func isNoneOfCI(fl FieldLevel) bool {
 	return !isOneOfCI(fl)
 }
 
+// uniqueKeys remembers the values `unique` has already seen. A value whose dynamic type cannot be
+// a map key - a slice, a map, or a struct holding one - is compared with reflect.DeepEqual
+// instead, so `unique` answers for every element type rather than panicking on the hash.
+type uniqueKeys struct {
+	keys   map[interface{}]struct{}
+	values []interface{}
+}
+
+// seen records v and reports whether it was already recorded.
+func (u *uniqueKeys) seen(v interface{}) bool {
+	if t := reflect.TypeOf(v); t == nil || t.Comparable() {
+		if _, ok := u.keys[v]; ok {
+			return true
+		}
+		u.keys[v] = struct{}{}
+		return false
+	}
+	for _, prev := range u.values {
+		if reflect.DeepEqual(prev, v) {
+			return true
+		}
+	}
+	u.values = append(u.values, v)
+	return false
+}
+
 // isUnique is the validation function for validating if each array|slice|map value is unique
 func isUnique(fl FieldLevel) bool {
 	field := fl.Field()
@@ -382,7 +408,7 @@ func isUnique(fl FieldLevel) bool {
 
 	switch field.Kind() {
 	case reflect.Slice, reflect.Array:
-		seen := make(map[interface{}]struct{})
+		seen := &uniqueKeys{keys: make(map[interface{}]struct{})}
 
 		for i := 0; i < field.Len(); i++ {
 			elem := field.Index(i)
@@ -401,10 +427,9 @@ func isUnique(fl FieldLevel) bool {
 					key = elem.Interface()
 				}
 
-				if _, ok := seen[key]; ok {
+				if seen.seen(key) {
 					return false
 				}
-				seen[key] = struct{}{}
 				continue
 			}
 
@@ -412,10 +437,9 @@ func isUnique(fl FieldLevel) bool {
 
 			if elem.Kind() == reflect.Ptr {
 				if elem.IsNil() {
-					if _, ok := seen[nilKey]; ok {
+					if seen.seen(nilKey) {
 						return false
 					}
-					seen[nilKey] = struct{}{}
 					continue
 				}
 				elem = elem.Elem()
@@ -442,16 +466,15 @@ func isUnique(fl FieldLevel) bool {
 				key = sf.Interface()
 			}
 
-			if _, ok := seen[key]; ok {
+			if seen.seen(key) {
 				return false
 			}
-			seen[key] = struct{}{}
 		}
 
 		return true
 
 	case reflect.Map:
-		seen := make(map[interface{}]struct{})
+		seen := &uniqueKeys{keys: make(map[interface{}]struct{})}
 
 		for _, k := range field.MapKeys() {
 			val := field.MapIndex(k)
@@ -468,10 +491,9 @@ func isUnique(fl FieldLevel) bool {
 				key = val.Interface()
 			}
 
-			if _, ok := seen[key]; ok {
+			if seen.seen(key) {
 				return false
 			}
-			seen[key] = struct{}{}
 		}
 
 		return true
