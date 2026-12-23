@@ -390,16 +390,8 @@ func newUniqueTracker() *uniqueTracker {
 	return &uniqueTracker{hashable: make(map[interface{}]struct{})}
 }
 
-// typeIsSafelyHashable reports whether every value of type t can be
-// used as a map key without panicking. reflect.Type.Comparable alone
-// is not enough: it is true for a struct or array with an interface
-// field, but hashing such a value panics when the interface holds a
-// slice or map. So interface kinds anywhere inside a struct or array
-// disqualify the type. Pointers are not recursed into: a pointer is
-// itself hashable regardless of what it points to. The decision is
-// made once per isUnique call, from the element type, so the common
-// case (e.g. []int) keeps the plain map fast path with no per-element
-// reflect.Value.Comparable check.
+// Comparable is not enough: an interface field can hold a slice/map,
+// and hashing that panics.
 func typeIsSafelyHashable(t reflect.Type) bool {
 	if t == nil || !t.Comparable() {
 		return false
@@ -421,9 +413,6 @@ func typeIsSafelyHashable(t reflect.Type) bool {
 	}
 }
 
-// uniqueChecker records values already seen by isUnique. When the
-// element type is safely hashable it is just a map; otherwise it
-// falls back to uniqueTracker, which decides per value.
 type uniqueChecker struct {
 	seen    map[interface{}]struct{}
 	tracker *uniqueTracker
@@ -436,8 +425,6 @@ func newUniqueChecker(elemType reflect.Type) *uniqueChecker {
 	return &uniqueChecker{tracker: newUniqueTracker()}
 }
 
-// check reports whether key was already recorded; if not, it records
-// it and reports false.
 func (c *uniqueChecker) check(key interface{}) bool {
 	if c.tracker != nil {
 		return c.tracker.check(key)
@@ -449,8 +436,6 @@ func (c *uniqueChecker) check(key interface{}) bool {
 	return false
 }
 
-// derefType returns t's element type if t is a pointer, else t. It
-// mirrors isUnique comparing the underlying value of pointer elements.
 func derefType(t reflect.Type) reflect.Type {
 	if t.Kind() == reflect.Ptr {
 		return t.Elem()
@@ -458,10 +443,6 @@ func derefType(t reflect.Type) reflect.Type {
 	return t
 }
 
-// uniqueFieldType returns the type of the values compared for
-// unique=Field on elements of type elemType, or nil when that cannot
-// be determined from the type alone (the per-element checks in
-// isUnique then panic as before).
 func uniqueFieldType(elemType reflect.Type, param string) reflect.Type {
 	elemType = derefType(elemType)
 	if elemType.Kind() != reflect.Struct {

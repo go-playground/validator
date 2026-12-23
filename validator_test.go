@@ -17503,15 +17503,12 @@ func TestUniqueValidationUnhashableElements(t *testing.T) {
 	if err := validate.Var(map[string]WithIface{"a": {V: []int{1}}, "b": {V: []int{2}}}, "unique"); err != nil {
 		t.Fatalf("distinct map values holding slices should pass, got %v", err)
 	}
-	// Interface fields holding hashable values take the tracker path
-	// too (the type alone cannot prove safety) and must still work.
 	if err := validate.Var([]WithIface{{V: 1}, {V: 2}}, "unique"); err != nil {
 		t.Fatalf("distinct interface fields holding ints should pass, got %v", err)
 	}
 	if err := validate.Var([]WithIface{{V: 1}, {V: 1}}, "unique"); err == nil {
 		t.Fatalf("duplicate interface fields holding ints should fail unique validation")
 	}
-	// Safely hashable element types keep the plain map path.
 	if err := validate.Var([]int{1, 2, 3}, "unique"); err != nil {
 		t.Fatalf("distinct ints should pass, got %v", err)
 	}
