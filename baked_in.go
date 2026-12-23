@@ -2782,7 +2782,7 @@ func isIPPort(val, network string) bool {
 		}
 	}
 
-	_, err = net.LookupPort(network, port)
+	_, err = net.DefaultResolver.LookupPort(context.Background(), network, port)
 	return err == nil
 }
 
