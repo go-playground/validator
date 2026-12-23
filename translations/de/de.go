@@ -97,7 +97,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 		{
 			tag: "len",
 			customRegisFunc: func(ut ut.Translator) (err error) {
-				if err = ut.Add("len-string", "{0} darf nur {1} lang sein", false); err != nil {
+				if err = ut.Add("len-string", "{0} muss genau {1} lang sein", false); err != nil {
 					return
 				}
 
@@ -408,7 +408,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 					return
 				}
 
-				if err = ut.Add("lt-items", "{0} muss {1} oder weniger enthalten", false); err != nil {
+				if err = ut.Add("lt-items", "{0} muss weniger als {1} enthalten", false); err != nil {
 					return
 				}
 
@@ -642,7 +642,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 					return
 				}
 
-				if err = ut.Add("gt-items", "{0} muss {1} oder mehr enthalten", false); err != nil {
+				if err = ut.Add("gt-items", "{0} muss mehr als {1} enthalten", false); err != nil {
 					return
 				}
 
@@ -654,7 +654,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 					return
 				}
 
-				if err = ut.Add("gt-datetime", "{0} muss vor dem aktuellen Datum und Uhrzeit liegen", false); err != nil {
+				if err = ut.Add("gt-datetime", "{0} muss nach dem aktuellen Datum und Uhrzeit liegen", false); err != nil {
 					return
 				}
 
@@ -771,7 +771,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 					return
 				}
 
-				if err = ut.Add("gte-datetime", "{0} muss vor dem aktuellen Datum und Uhrzeit liegen oder gleich sein", false); err != nil {
+				if err = ut.Add("gte-datetime", "{0} muss nach dem aktuellen Datum und Uhrzeit liegen oder gleich sein", false); err != nil {
 					return
 				}
 
@@ -1303,7 +1303,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 		},
 		{
 			tag:         "multibyte",
-			translation: "{0} darf nur Mehrbyte-Zeichen enthalten",
+			translation: "{0} muss Mehrbyte-Zeichen enthalten",
 			override:    false,
 		},
 		{
