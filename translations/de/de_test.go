@@ -10,6 +10,10 @@ import (
 	"github.com/go-playground/validator/v10"
 )
 
+type Foo struct{}
+
+func (Foo) IsBar() bool { return false }
+
 func TestTranslations(t *testing.T) {
 	ger := german.New()
 	uni := ut.New(ger, ger)
@@ -104,6 +108,10 @@ func TestTranslations(t *testing.T) {
 		LteFieldString     string            `validate:"ltefield=MaxString"`
 		AlphaString        string            `validate:"alpha"`
 		AlphanumString     string            `validate:"alphanum"`
+		AlphaSpaceString   string            `validate:"alphaspace"`
+		AlphaNumSpace      string            `validate:"alphanumspace"`
+		AlphaUnicodeString string            `validate:"alphaunicode"`
+		AlphaNumUnicode    string            `validate:"alphanumunicode"`
 		NumericString      string            `validate:"numeric"`
 		NumberString       string            `validate:"number"`
 		HexadecimalString  string            `validate:"hexadecimal"`
@@ -118,6 +126,10 @@ func TestTranslations(t *testing.T) {
 		Base64             string            `validate:"base64"`
 		Contains           string            `validate:"contains=purpose"`
 		ContainsAny        string            `validate:"containsany=!@#$"`
+		StartsWith         string            `validate:"startswith=start"`
+		EndsWith           string            `validate:"endswith=end"`
+		StartsNotWith      string            `validate:"startsnotwith=start"`
+		EndsNotWith        string            `validate:"endsnotwith=end"`
 		Excludes           string            `validate:"excludes=text"`
 		ExcludesAll        string            `validate:"excludesall=!@#$"`
 		ExcludesRune       string            `validate:"excludesrune=☻"`
@@ -125,6 +137,7 @@ func TestTranslations(t *testing.T) {
 		ISBN10             string            `validate:"isbn10"`
 		ISBN13             string            `validate:"isbn13"`
 		ISSN               string            `validate:"issn"`
+		URN                string            `validate:"urn_rfc2141"`
 		UUID               string            `validate:"uuid"`
 		UUID3              string            `validate:"uuid3"`
 		UUID4              string            `validate:"uuid4"`
@@ -177,6 +190,8 @@ func TestTranslations(t *testing.T) {
 		PostCodeCountry    string
 		PostCodeByField    string `validate:"postcode_iso3166_alpha2_field=PostCodeCountry"`
 		BooleanString      string `validate:"boolean"`
+		Timezone           string `validate:"timezone"`
+		ValidateFn         Foo    `validate:"validateFn=IsBar"`
 		Image              string `validate:"image"`
 		MIMEType           string `validate:"mimetype=image/png"`
 		CveString          string `validate:"cve"`
@@ -231,6 +246,11 @@ func TestTranslations(t *testing.T) {
 	test.ExcludesAll = "This is Great!"
 	test.ExcludesRune = "Love it ☻"
 
+	test.StartsWith = "end"
+	test.EndsWith = "start"
+	test.StartsNotWith = "start value"
+	test.EndsNotWith = "value end"
+
 	test.ASCII = "ｶﾀｶﾅ"
 	test.PrintableASCII = "ｶﾀｶﾅ"
 
@@ -246,6 +266,7 @@ func TestTranslations(t *testing.T) {
 	test.UniqueSlice = []string{"1234", "1234"}
 	test.UniqueMap = map[string]string{"key1": "1234", "key2": "1234"}
 	test.Datetime = "2008-Feb-01"
+	test.Timezone = "abc"
 	test.BooleanString = "A"
 	test.CveString = "A"
 
@@ -362,6 +383,10 @@ func TestTranslations(t *testing.T) {
 			expected: "PrintableASCII darf nur druckbare ASCII-Zeichen enthalten",
 		},
 		{
+			ns:       "Test.URN",
+			expected: "URN muss eine gültige RFC 2141 URN sein",
+		},
+		{
 			ns:       "Test.UUID",
 			expected: "UUID muss eine gültige UUID sein",
 		},
@@ -418,6 +443,22 @@ func TestTranslations(t *testing.T) {
 			expected: "Contains muss den Text 'purpose' enthalten",
 		},
 		{
+			ns:       "Test.StartsWith",
+			expected: "StartsWith muss mit 'start' beginnen",
+		},
+		{
+			ns:       "Test.EndsWith",
+			expected: "EndsWith muss mit 'end' enden",
+		},
+		{
+			ns:       "Test.StartsNotWith",
+			expected: "StartsNotWith darf nicht mit 'start' beginnen",
+		},
+		{
+			ns:       "Test.EndsNotWith",
+			expected: "EndsNotWith darf nicht mit 'end' enden",
+		},
+		{
 			ns:       "Test.Base64",
 			expected: "Base64 muss eine gültige Base64-Zeichenkette sein",
 		},
@@ -472,6 +513,22 @@ func TestTranslations(t *testing.T) {
 		{
 			ns:       "Test.AlphaString",
 			expected: "AlphaString darf nur alphabetische Zeichen enthalten",
+		},
+		{
+			ns:       "Test.AlphaSpaceString",
+			expected: "AlphaSpaceString darf nur alphabetische Zeichen und Leerzeichen enthalten",
+		},
+		{
+			ns:       "Test.AlphaNumSpace",
+			expected: "AlphaNumSpace darf nur alphanumerische Zeichen und Leerzeichen enthalten",
+		},
+		{
+			ns:       "Test.AlphaUnicodeString",
+			expected: "AlphaUnicodeString darf nur alphabetische Unicode-Zeichen enthalten",
+		},
+		{
+			ns:       "Test.AlphaNumUnicode",
+			expected: "AlphaNumUnicode darf nur alphanumerische Unicode-Zeichen enthalten",
 		},
 		{
 			ns:       "Test.LtFieldString",
@@ -794,8 +851,16 @@ func TestTranslations(t *testing.T) {
 			expected: "MIMEType muss ein gueltiger MIME-Typ sein",
 		},
 		{
+			ns:       "Test.Timezone",
+			expected: "Timezone muss eine gültige Zeitzone sein",
+		},
+		{
 			ns:       "Test.CveString",
 			expected: "CveString muss eine gültige CVE-Kennung sein",
+		},
+		{
+			ns:       "Test.ValidateFn",
+			expected: "ValidateFn muss ein gültiges Objekt sein",
 		},
 	}
 

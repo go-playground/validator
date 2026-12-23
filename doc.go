@@ -138,7 +138,7 @@ used "eqcsfield" it could be multiple levels down. Example:
 	//       into the function
 	//       when calling validate.VarWithValue(val, field, tag) val will be
 	//       whatever you pass, struct, field...
-	//       when calling validate.Field(field, tag) val will be nil
+	//       when calling validate.Var(field, tag) val will be the field itself
 
 # Multiple Validators
 
@@ -183,6 +183,15 @@ so the above will become excludesall=0x7C
 		Field `validate:"excludesall=|"`    // BAD! Do not include a pipe!
 		Field `validate:"excludesall=0x7C"` // GOOD! Use the UTF-8 hex representation.
 	}
+
+Both escapes work in the parameter of any tag, not just excludesall. For example,
+inside a quoted oneof option:
+
+	type Test struct {
+		Status string `validate:"oneof=active 'inactive0x2Cactive'"`
+	}
+
+This accepts either "active" or "inactive,active".
 
 # Build tags
 
@@ -563,7 +572,6 @@ Kind of like an 'enum'.
 	       noneof='red green' 'blue yellow'
 		   noneof=5 7 9
 
-
 # None Of Case Insensitive
 Works the same as noneof but is case insensitive and therefore only accepts strings.
 
@@ -801,7 +809,7 @@ This does the same as contains except for struct fields. It should only be used
 with string types. See the behavior of reflect.Value.String() for behavior on
 other types.
 
-	Usage: containsfield=InnerStructField.Field
+	Usage: fieldcontains=InnerStructField.Field
 
 # Field Excludes Another Field's Value
 
@@ -1087,10 +1095,11 @@ P2PKH, P2SH and performs checksum validation.
 
 	Usage: btc_addr
 
-Bitcoin Bech32 Address (segwit)
+Bitcoin Bech32/Bech32m Address (SegWit / Taproot)
 
-This validates that a string value contains a valid bitcoin Bech32 address as defined
-by bip-0173 (https://github.com/bitcoin/bips/blob/master/bip-0173.mediawiki)
+This validates that a string value contains a valid bitcoin Bech32 or Bech32m address as defined
+by bip-0173 (https://github.com/bitcoin/bips/blob/master/bip-0173.mediawiki) and
+bip-0350 (https://github.com/bitcoin/bips/blob/master/bip-0350.mediawiki).
 Special thanks to Pieter Wuille for providing reference implementations.
 
 	Usage: btc_addr_bech32
@@ -1184,7 +1193,7 @@ This validates that a string value contains a valid isbn13 value.
 
 # Universally Unique Identifier UUID
 
-This validates that a string value contains a valid UUID. Uppercase UUID values will not pass - use `uuid_rfc4122` instead.
+This validates that a string value contains a valid UUID. Both lowercase and uppercase hex digits are accepted.
 
 	Usage: uuid
 
@@ -1205,6 +1214,12 @@ This validates that a string value contains a valid version 4 UUID.  Uppercase U
 This validates that a string value contains a valid version 5 UUID.  Uppercase UUID values will not pass - use `uuid5_rfc4122` instead.
 
 	Usage: uuid5
+
+# Universally Unique Identifier UUID v7
+
+This validates that a string value contains a valid version 7 UUID (RFC 9562). Uppercase UUID values will not pass.
+
+	Usage: uuid7
 
 # Universally Unique Lexicographically Sortable Identifier ULID
 
@@ -1391,6 +1406,13 @@ This validates that a string value is a valid Hostname according to RFC 1123 htt
 
 	Usage: hostname_rfc1123 or if you want to continue to use 'hostname' in your tags, create an alias.
 
+# Hostname Label
+
+This validates that a string value is a valid hostname label (The 'label' in 'label.domain.name') according to
+RFC 1123 https://tools.ietf.org/rfc1123.
+
+	Usage: hostname_label
+
 Full Qualified Domain Name (FQDN)
 
 This validates that a string value contains a valid FQDN.
@@ -1428,11 +1450,13 @@ This is done using os.Stat, which is a platform independent function.
 
 # Directory Path
 
-This validates that a string value contains a valid directory but does
-not validate the existence of that directory.
-This is done using os.Stat, which is a platform independent function.
-It is safest to suffix the string with os.PathSeparator if the directory
-may not exist at the time of validation.
+This validates that a string value contains a valid directory path without
+requiring the directory to exist. An existing directory is accepted with or
+without a trailing separator, as determined by os.Stat.
+If the directory does not exist, the path must end with os.PathSeparator;
+otherwise it is rejected because it cannot be distinguished from a file path.
+For example, filepath.Join("parent", "new-directory") + string(os.PathSeparator)
+can be used to validate a directory path before creating it.
 
 	Usage: dirpath
 
@@ -1455,6 +1479,14 @@ This validates that a string value is a valid datetime based on the supplied dat
 Supplied format must match the official Go time format layout as documented in https://golang.org/pkg/time/
 
 	Usage: datetime=2006-01-02
+
+# Duration
+
+This validates that a string value is a valid duration as accepted by time.ParseDuration,
+such as "300ms", "-1.5h" or "2h45m". Non-string fields, including time.Duration, fail validation.
+see: https://pkg.go.dev/time#ParseDuration
+
+	Usage: duration
 
 # Iso3166-1 alpha-2
 
@@ -1488,6 +1520,7 @@ More information on https://pkg.go.dev/golang.org/x/text/language
 
 This validates that a string value is a valid BCP 47 language tag strictly following RFC 5646 rules,
 unlike language.Parse which also accepts Unicode extensions.
+Variant subtags cannot be repeated within the same tag (case-insensitively).
 see https://www.rfc-editor.org/rfc/bcp/bcp47.txt
 
 	Usage: bcp47_strict_language_tag
@@ -1584,9 +1617,11 @@ case will be the actual tag within the alias that failed.
 Here is a list of the current built in alias tags:
 
 	"iscolor"
-		alias is "hexcolor|rgb|rgba|hsl|hsla" (Usage: iscolor)
+		alias is "hexcolor|rgb|rgba|hsl|hsla|cmyk" (Usage: iscolor)
 	"country_code"
 		alias is "iso3166_1_alpha2|iso3166_1_alpha3|iso3166_1_alpha_numeric" (Usage: country_code)
+	"eu_country_code"
+		alias is "iso3166_1_alpha2_eu|iso3166_1_alpha3_eu|iso3166_1_alpha_numeric_eu" (Usage: eu_country_code)
 
 Validator notes:
 
@@ -1619,7 +1654,7 @@ Example of registration and use:
 	}
 
 	t := &Test{
-		TestField: "Test"
+		TestField: "Test",
 	}
 
 	validate := validator.New()
@@ -1644,7 +1679,7 @@ that should not make it to production.
 	}
 
 	t := &Test{
-		TestField: "Test"
+		TestField: "Test",
 	}
 
 	validate.Struct(t) // this will panic

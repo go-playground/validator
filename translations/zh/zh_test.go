@@ -104,6 +104,8 @@ func TestTranslations(t *testing.T) {
 		LteFieldString        string    `validate:"ltefield=MaxString"`
 		AlphaString           string    `validate:"alpha"`
 		AlphanumString        string    `validate:"alphanum"`
+		AlphaSpaceString      string    `validate:"alphaspace"`
+		AlphaNumSpaceString   string    `validate:"alphanumspace"`
 		AlphanumUnicodeString string    `validate:"alphanumunicode"`
 		AlphaUnicodeString    string    `validate:"alphaunicode"`
 		NumericString         string    `validate:"numeric"`
@@ -174,6 +176,7 @@ func TestTranslations(t *testing.T) {
 		UppercaseString       string    `validate:"uppercase"`
 		Datetime              string    `validate:"datetime=2006-01-02"`
 		Image                 string    `validate:"image"`
+		UniqueSlice           []string  `validate:"unique"`
 		MIMEType              string    `validate:"mimetype=image/png"`
 	}
 
@@ -220,6 +223,8 @@ func TestTranslations(t *testing.T) {
 
 	test.AlphaString = "abc3"
 	test.AlphanumString = "abc3!"
+	test.AlphaSpaceString = "A B3"
+	test.AlphaNumSpaceString = "A B3!"
 	test.AlphanumUnicodeString = "abc3啊!"
 	test.AlphaUnicodeString = "abc3啊"
 	test.NumericString = "12E.00"
@@ -247,6 +252,8 @@ func TestTranslations(t *testing.T) {
 	test.UppercaseString = "abcdefg"
 
 	test.Datetime = "20060102"
+
+	test.UniqueSlice = []string{"1234", "1234"}
 
 	err = validate.Struct(test)
 	NotEqual(t, err, nil)
@@ -469,6 +476,14 @@ func TestTranslations(t *testing.T) {
 		{
 			ns:       "Test.NumericString",
 			expected: "NumericString必须是一个有效的数值",
+		},
+		{
+			ns:       "Test.AlphaSpaceString",
+			expected: "AlphaSpaceString只能包含英文字母和空格",
+		},
+		{
+			ns:       "Test.AlphaNumSpaceString",
+			expected: "AlphaNumSpaceString只能包含英文字母、数字和空格",
 		},
 		{
 			ns:       "Test.AlphaUnicodeString",
@@ -769,6 +784,10 @@ func TestTranslations(t *testing.T) {
 		{
 			ns:       "Test.Image",
 			expected: "Image 必须是有效图像",
+		},
+		{
+			ns:       "Test.UniqueSlice",
+			expected: "UniqueSlice必须包含唯一值",
 		},
 		{
 			ns:       "Test.MIMEType",

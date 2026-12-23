@@ -1331,6 +1331,11 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 			override:    false,
 		},
 		{
+			tag:         "uuid7",
+			translation: "{0} must be a valid version 7 UUID",
+			override:    false,
+		},
+		{
 			tag:         "ulid",
 			translation: "{0} must be a valid ULID",
 			override:    false,

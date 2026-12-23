@@ -1941,6 +1941,26 @@ func TestCrossStructNeFieldValidation(t *testing.T) {
 	Equal(t, errs, nil)
 }
 
+type namedTime time.Time
+
+func TestNeFieldNamedTimeValidation(t *testing.T) {
+	// nefield accepts any type convertible to time.Time, per its own guard.
+	type Test struct {
+		Start namedTime
+		End   namedTime `validate:"nefield=Start"`
+	}
+
+	validate := New()
+	now := namedTime(time.Now())
+
+	errs := validate.Struct(Test{Start: now, End: now})
+	NotEqual(t, errs, nil)
+	AssertError(t, errs.(ValidationErrors), "Test.End", "Test.End", "End", "End", "nefield")
+
+	errs = validate.Struct(Test{Start: now, End: namedTime(time.Now().Add(time.Hour))})
+	Equal(t, errs, nil)
+}
+
 func TestCrossStructEqFieldValidation(t *testing.T) {
 	var errs error
 	validate := New()
@@ -2760,25 +2780,27 @@ func TestCIDRv4Validation(t *testing.T) {
 		expected bool
 	}{
 		{"0.0.0.0/0", true},
-		{"10.0.0.0/0", false},
+		{"10.0.0.0/0", true},
 		{"10.0.0.0/8", true},
-		{"10.0.0.1/8", false},
+		{"10.0.0.1/8", true},
 		{"172.16.0.0/16", true},
-		{"172.16.0.1/16", false},
+		{"172.16.0.1/16", true},
 		{"192.168.0.0/24", true},
-		{"192.168.0.1/24", false},
+		{"192.168.0.1/24", true},
 		{"192.168.255.0/24", true},
-		{"192.168.255.254/24", false},
+		{"192.168.255.254/24", true},
+		{"10.60.23.201/24", true},
 		{"192.168.255.254/48", false},
 		{"192.168.255.256/24", false},
 		{"172.16.0.0/16", true},
-		{"172.16.255.254/16", false},
+		{"172.16.255.254/16", true},
 		{"172.16.256.255/16", false},
 		{"2001:cdba:0000:0000:0000:0000:3257:9652/64", false},
 		{"2001:cdba:0000:0000:0000:0000:3257:9652/256", false},
 		{"2001:cdba:0:0:0:0:3257:9652/32", false},
 		{"2001:cdba::3257:9652/16", false},
-		{"172.56.1.0/16", false},
+		{"::ffff:192.168.0.1/120", false},
+		{"172.56.1.0/16", true},
 	}
 
 	validate := New()
@@ -2814,6 +2836,11 @@ func TestTCPAddrValidation(t *testing.T) {
 		{"[::1]:80", true},
 		{"256.0.0.0:1", false},
 		{"[::1]", false},
+		{"[::1]:", false},
+		{"]:", false},
+		{"]:x", false},
+		{"]:80", false},
+		{"]:]", false},
 	}
 
 	validate := New()
@@ -2848,6 +2875,11 @@ func TestTCP6AddrValidation(t *testing.T) {
 		{"[::1]:80", true},
 		{"256.0.0.0:1", false},
 		{"[::1]", false},
+		{"[::1]:", false},
+		{"]:", false},
+		{"]:x", false},
+		{"]:80", false},
+		{"]:]", false},
 	}
 
 	validate := New()
@@ -2917,6 +2949,11 @@ func TestUDPAddrValidation(t *testing.T) {
 		{"[::1]:80", true},
 		{"256.0.0.0:1", false},
 		{"[::1]", false},
+		{"[::1]:", false},
+		{"]:", false},
+		{"]:x", false},
+		{"]:80", false},
+		{"]:]", false},
 	}
 
 	validate := New()
@@ -2951,6 +2988,11 @@ func TestUDP6AddrValidation(t *testing.T) {
 		{"[::1]:80", true},
 		{"256.0.0.0:1", false},
 		{"[::1]", false},
+		{"[::1]:", false},
+		{"]:", false},
+		{"]:x", false},
+		{"]:80", false},
+		{"]:]", false},
 	}
 
 	validate := New()
@@ -4305,6 +4347,43 @@ func TestUUID5Validation(t *testing.T) {
 	}
 }
 
+func TestUUID7Validation(t *testing.T) {
+	tests := []struct {
+		param    string
+		expected bool
+	}{
+		{"", false},
+		{"xxxa987fbc9-4bed-3078-cf07-9141ba07c9f3", false},
+		{"a987fbc9-4bed-3078-cf07-9141ba07c9f3", false},
+		{"57b73598-8764-4ad0-a76a-679bb6640eb1", false},
+		{"018f6c1a-2a3b-7c4d-ce5f-1a2b3c4d5e6f", false},
+		{"018F6C1A-2A3B-7C4D-8E5F-1A2B3C4D5E6F", false},
+		{"017f22e2-79b0-7cc3-98c4-dc0c0c07398f", true},
+		{"018f6c1a-2a3b-7c4d-8e5f-1a2b3c4d5e6f", true},
+	}
+
+	validate := New()
+
+	for i, test := range tests {
+		errs := validate.Var(test.param, "uuid7")
+
+		if test.expected {
+			if !IsEqual(errs, nil) {
+				t.Fatalf("Index: %d UUID7 failed Error: %s", i, errs)
+			}
+		} else {
+			if IsEqual(errs, nil) {
+				t.Fatalf("Index: %d UUID7 failed Error: %s", i, errs)
+			} else {
+				val := getError(errs, "", "")
+				if val.Tag() != "uuid7" {
+					t.Fatalf("Index: %d UUID7 failed Error: %s", i, errs)
+				}
+			}
+		}
+	}
+}
+
 func TestUUID4Validation(t *testing.T) {
 	tests := []struct {
 		param    string
@@ -4632,6 +4711,61 @@ func TestULIDValidation(t *testing.T) {
 					t.Fatalf("Index: %d ULID failed Error: %s", i, errs)
 				}
 			}
+		}
+	}
+}
+
+func TestULIDRangeValidation(t *testing.T) {
+	// The ULID specification limits the first Base32 digit to 0-7.
+	validate := New()
+
+	for _, first := range "0123456789ABCDEFGHJKMNPQRSTVWXYZabcdefghjkmnpqrstvwxyz" {
+		value := string(first) + strings.Repeat("Z", 25)
+		expected := first >= '0' && first <= '7'
+
+		errs := validate.Var(value, "ulid")
+		if (errs == nil) != expected {
+			t.Fatalf("ULID Var(%q) failed Error: %s", value, errs)
+		}
+
+		errs = validate.Struct(struct {
+			ID string `validate:"ulid"`
+		}{ID: value})
+		if (errs == nil) != expected {
+			t.Fatalf("ULID Struct(%q) failed Error: %s", value, errs)
+		}
+	}
+
+	tests := []struct {
+		param    string
+		expected bool
+	}{
+		{strings.Repeat("0", 26), true},
+		{"7" + strings.Repeat("z", 25), true},
+		{"01bX5zzKBkACTav9weVGEmMvrZ", true},
+		{"7" + strings.Repeat("Z", 24), false},
+		{"7" + strings.Repeat("Z", 26), false},
+		{"7" + strings.Repeat("Z", 24) + "I", false},
+		{"7" + strings.Repeat("Z", 24) + "L", false},
+		{"7" + strings.Repeat("Z", 24) + "O", false},
+		{"7" + strings.Repeat("Z", 24) + "U", false},
+		// Unicode simple folding maps the Kelvin sign and long s to ASCII letters.
+		{"7" + strings.Repeat("Z", 24) + "\u212A", false},
+		{"7" + strings.Repeat("Z", 24) + "\u017F", false},
+		{"", false},
+	}
+
+	for i, test := range tests {
+		errs := validate.Var(test.param, "ulid")
+		if (errs == nil) != test.expected {
+			t.Fatalf("Index: %d ULID failed Error: %s", i, errs)
+		}
+
+		errs = validate.Struct(struct {
+			ID string `validate:"ulid"`
+		}{ID: test.param})
+		if (errs == nil) != test.expected {
+			t.Fatalf("Index: %d ULID failed Error: %s", i, errs)
 		}
 	}
 }
@@ -5880,6 +6014,7 @@ func TestOneOfValidation(t *testing.T) {
 		{f: "green", t: "oneof=red green"},
 		{f: "red green", t: "oneof='red green' blue"},
 		{f: "blue", t: "oneof='red green' blue"},
+		{f: "inactive,active", t: "oneof=active 'inactive0x2Cactive'"},
 		{f: 5, t: "oneof=5 6"},
 		{f: 6, t: "oneof=5 6"},
 		{f: int8(6), t: "oneof=5 6"},
@@ -5906,6 +6041,7 @@ func TestOneOfValidation(t *testing.T) {
 		{f: "", t: "oneof=red green"},
 		{f: "yellow", t: "oneof=red green"},
 		{f: "green", t: "oneof='red green' blue"},
+		{f: "inactive", t: "oneof=active 'inactive0x2Cactive'"},
 		{f: 5, t: "oneof=red green"},
 		{f: 6, t: "oneof=red green"},
 		{f: 6, t: "oneof=7"},
@@ -5960,6 +6096,61 @@ func TestOneOfAndNoneOfLongOptions(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestHexEscapeInTagParams(t *testing.T) {
+	validate := New()
+	validate.RegisterAlias("hexalias", "oneof='a0x2Cb' c")
+
+	type requiredIf struct {
+		Kind  string
+		Value string `validate:"required_if=Kind 'a0x2Cb'"`
+	}
+
+	tests := []struct {
+		name  string
+		value interface{}
+		tag   string // empty means value is validated as a struct
+		valid bool
+	}{
+		{"eq comma", "a,b", "eq=a0x2Cb", true},
+		{"eq comma mismatch", "a", "eq=a0x2Cb", false},
+		{"eq pipe", "a|b", "eq=a0x7Cb", true},
+		{"eq pipe mismatch", "a", "eq=a0x7Cb", false},
+		{"ne comma", "a,b", "ne=a0x2Cb", false},
+		{"contains comma", "a,b", "contains=0x2C", true},
+		{"contains comma mismatch", "ab", "contains=0x2C", false},
+		{"startswith pipe", "a|b", "startswith=a0x7C", true},
+		{"oneof pipe", "a|b", "oneof='a0x7Cb' c", true},
+		{"both escapes", "a,b|c", "eq=a0x2Cb0x7Cc", true},
+		{"or", "a,b", "eq=x|eq=a0x2Cb", true},
+		{"alias", "a,b", "hexalias", true},
+		{"alias mismatch", "a", "hexalias", false},
+		{"dive", []string{"a,b"}, "dive,eq=a0x2Cb", true},
+		{"dive mismatch", []string{"a"}, "dive,eq=a0x2Cb", false},
+		{"map keys", map[string]string{"a,b": "x"}, "dive,keys,eq=a0x2Cb,endkeys", true},
+		{"map keys mismatch", map[string]string{"a": "x"}, "dive,keys,eq=a0x2Cb,endkeys", false},
+		{"required_if match", requiredIf{Kind: "a,b"}, "", false},
+		{"required_if no match", requiredIf{Kind: "a"}, "", true},
+		{"lowercase is literal", "a0x2cb", "eq=a0x2cb", true},
+		{"other hex is literal", "a0x20b", "eq=a0x20b", true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var err error
+			if tt.tag == "" {
+				err = validate.Struct(tt.value)
+			} else {
+				err = validate.Var(tt.value, tt.tag)
+			}
+			if tt.valid {
+				Equal(t, err, nil)
+			} else {
+				NotEqual(t, err, nil)
+			}
+		})
 	}
 }
 
@@ -6875,10 +7066,31 @@ func TestBitcoinBech32AddressValidation(t *testing.T) {
 		{"bc1gmk9yu", false},
 		{"bc1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3pjxtptv", false},
 		{"BC1QW508D6QEJXTDG4Y5R3ZARVARY0C5XW7KV8F3T4", true},
-		{"bc1pw508d6qejxtdg4y5r3zarvary0c5xw7kw508d6qejxtdg4y5r3zarvary0c5xw7k7grplx", true},
 		{"bc1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3qccfmv3", true},
-		{"BC1SW50QA3JX3S", true},
-		{"bc1zw508d6qejxtdg4y5r3zarvaryvg6kdaj", true},
+		// Valid BIP-350 Bech32m addresses (witness versions 1-16, including Taproot)
+		{"bc1pw508d6qejxtdg4y5r3zarvary0c5xw7kw508d6qejxtdg4y5r3zarvary0c5xw7kt5nd6y", true},
+		{"BC1SW50QGDZ25J", true},
+		{"bc1zw508d6qejxtdg4y5r3zarvaryvaxxpcs", true},
+		{"bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0", true},
+		{"BC1P0XLXVLHEMJA6C4DQV22UAPCTQUPFHLXM9H8Z3K2E72Q4K9HCZ7VQZK5JJ0", true},
+		{"bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr", true},
+		// Invalid per BIP-350: witness versions 1-16 using Bech32 checksum instead of Bech32m
+		{"bc1pw508d6qejxtdg4y5r3zarvary0c5xw7kw508d6qejxtdg4y5r3zarvary0c5xw7k7grplx", false},
+		{"BC1SW50QA3JX3S", false},
+		{"bc1zw508d6qejxtdg4y5r3zarvaryvg6kdaj", false},
+		{"bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqh2y7hd", false},
+		// Invalid per BIP-350: invalid character ('o') in data part
+		{"bc1p38j9r5y49hruaue7wxjce0updqjuyyx0kh56v8s25huc6995vvpql3jow4", false},
+		// Invalid per BIP-350: witness version 0 using Bech32m checksum instead of Bech32
+		{"bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kemeawh", false},
+		{"bc1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3qdyehfn", false},
+		// Invalid per BIP-350: witness version > 16 or witness program too short with Bech32m
+		{"BC130XLXVLHEMJA6C4DQV22UAPCTQUPFHLXM9H8Z3K2E72Q4K9HCZ7VQ7ZWS8R", false},
+		{"bc1pw5dgrnzv", false},
+		// Invalid per BIP-173 / BIP-350: valid checksum and program length, but non-zero padding bits
+		{"bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vplqq80a", false},
+		{"bc1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3p9waw3r", false},
+		{"bc1zw508d6qejxtdg4y5r3zarvarydqsj59z", false},
 	}
 
 	for i, test := range tests {
@@ -10066,6 +10278,68 @@ func TestAlphaNumericSpace(t *testing.T) {
 	AssertError(t, errs, "", "", "", "", "alphanumspace")
 }
 
+func TestDuration(t *testing.T) {
+	tests := []struct {
+		param    string
+		expected bool
+	}{
+		{"1s", true},
+		{"300ms", true},
+		{"-1.5h", true},
+		{"2h45m", true},
+		{"0", true},
+		{"-0", true},
+		{"+5s", true},
+		{"1h2m3.5s", true},
+		{"100ns", true},
+		{"1.5us", true},
+		{"1µs", true},
+		{"1μs", true},
+		{".5s", true},
+		{"1.s", true},
+		{"2562047h", true},
+		{"s", false},
+		{"", false},
+		{"1", false},
+		{"1d", false},
+		{"1S", false},
+		{"1 s", false},
+		{" 1s", false},
+		{"1s ", false},
+		{"--1s", false},
+		{".s", false},
+		{"1e3s", false},
+		{"1h-1m", false},
+		{"2562048h", false},
+		{"9223372036854775808ns", false},
+	}
+
+	validate := New()
+
+	for i, test := range tests {
+		errs := validate.Var(test.param, "duration")
+
+		if test.expected {
+			if !IsEqual(errs, nil) {
+				t.Fatalf("Index: %d duration failed Error: %s", i, errs)
+			}
+		} else {
+			if IsEqual(errs, nil) {
+				t.Fatalf("Index: %d duration failed Error: %s", i, errs)
+			} else {
+				val := getError(errs, "", "")
+				if val.Tag() != "duration" {
+					t.Fatalf("Index: %d duration failed Error: %s", i, errs)
+				}
+			}
+		}
+	}
+
+	errs := validate.Var(time.Second, "duration")
+	NotEqual(t, errs, nil)
+	AssertError(t, errs, "", "", "", "", "duration")
+}
+
 func TestStructStringValidation(t *testing.T) {
 	validate := New()
 
@@ -11334,6 +11608,58 @@ func TestHostnameRFC1123AliasValidation(t *testing.T) {
 	}
 }
 
+func TestHostnameLabelValidation(t *testing.T) {
+	tests := []struct {
+		param    string
+		expected bool
+	}{
+		{"", false},
+		{"a", true}, // one character.
+		{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", true},   // 63 character.
+		{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", false}, // 64 character.
+		{"test", true},
+		{"2example", true},
+		{"example2", true},
+		{"57", true},
+		{"a.b.c", false},
+		{"complete.domain.name", false},
+		{"example.com", false},
+		{"1.test.com", false},
+		{"-invalid", false},
+		{"invalid-", false},
+		{".invalid", false},
+		{"invalid.", false},
+		{"192.168.0.1", false},
+		{"luznoceda", true},
+		{"akkoxdiana", true},
+		{"example-label", true},
+		{"example:80", false},
+		{"a$b", false},
+		{"this-is-another-deliberately-overlong-subdomain-used-for-boundary-test", false},
+	}
+
+	validate := New()
+
+	for i, test := range tests {
+		errs := validate.Var(test.param, "hostname_label")
+
+		if test.expected {
+			if !IsEqual(errs, nil) {
+				t.Fatalf("Hostname Label: %v failed Error: %v", test, errs)
+			}
+		} else {
+			if IsEqual(errs, nil) {
+				t.Fatalf("Hostname Label: %v failed Error: %v", test, errs)
+			} else {
+				val := getError(errs, "", "")
+				if val.Tag() != "hostname_label" {
+					t.Fatalf("Hostname Label: %v failed Error: %v", i, errs)
+				}
+			}
+		}
+	}
+}
+
 func TestFQDNValidation(t *testing.T) {
 	maxFQDN := strings.Repeat(strings.Repeat("a", 63)+".", 3) + strings.Repeat("a", 61)
 
@@ -11752,6 +12078,54 @@ func TestUniqueValidationNilPtrSlice(t *testing.T) {
 			t.Fatalf("nil and zero value struct should pass unique validation, got: %v", errs)
 		}
 	})
+}
+
+func TestUniqueNilMarkerDoesNotCollideWithEmptyStruct(t *testing.T) {
+	type namedEmpty struct{}
+	type pointerKey struct {
+		Key *struct{}
+	}
+	type valueKey struct {
+		Key struct{}
+	}
+
+	cases := []struct {
+		name    string
+		value   interface{}
+		tag     string
+		wantErr bool
+	}{
+		{"slice", []*struct{}{nil, {}}, "unique", false},
+		{"array", [2]*struct{}{nil, {}}, "unique", false},
+		{"map", map[string]*struct{}{"nil": nil, "value": {}}, "unique", false},
+		{"pointer field", []pointerKey{{Key: nil}, {Key: &struct{}{}}}, "unique=Key", false},
+		{"nil parent and value field", []*valueKey{nil, {}}, "unique=Key", false},
+		{"named struct control", []*namedEmpty{nil, {}}, "unique", false},
+		{"single empty value", []*struct{}{{}}, "unique", false},
+		{"duplicate nils", []*struct{}{nil, nil}, "unique", true},
+		{"duplicate values", []*struct{}{{}, {}}, "unique", true},
+		{"duplicate map nils", map[string]*struct{}{"a": nil, "b": nil}, "unique", true},
+		{"duplicate map values", map[string]*struct{}{"a": {}, "b": {}}, "unique", true},
+		{"duplicate pointer fields", []pointerKey{{Key: &struct{}{}}, {Key: &struct{}{}}}, "unique=Key", true},
+		{"duplicate nil parents", []*valueKey{nil, nil}, "unique=Key", true},
+	}
+
+	validate := New()
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := validate.Var(tc.value, tc.tag)
+			if tc.wantErr {
+				if err == nil {
+					t.Fatal("duplicate values passed unique validation")
+				}
+				if errs, ok := err.(ValidationErrors); !ok || errs[0].Tag() != "unique" {
+					t.Fatalf("expected unique ValidationErrors, got %v", err)
+				}
+			} else if err != nil {
+				t.Fatalf("distinct nil and non-nil values failed validation: %v", err)
+			}
+		})
+	}
 }
 
 func TestHTMLValidation(t *testing.T) {
@@ -12888,6 +13262,36 @@ func TestExcludedWithout(t *testing.T) {
 
 	errs = validate.Struct(test3)
 	Equal(t, errs, nil)
+
+	// Multiple parameters: the field is excluded only when one of them is absent.
+	test4 := struct {
+		Field1 string `validate:"excluded_without=Field2 Field3" json:"field_1"`
+		Field2 string `json:"field_2"`
+		Field3 string `json:"field_3"`
+	}{
+		Field1: "test",
+		Field2: "test",
+		Field3: "test",
+	}
+
+	errs = validate.Struct(&test4)
+	Equal(t, errs, nil)
+
+	test5 := struct {
+		Field1 string `validate:"excluded_without=Field2 Field3" json:"field_1"`
+		Field2 string `json:"field_2"`
+		Field3 string `json:"field_3"`
+	}{
+		Field1: "test",
+		Field3: "test",
+	}
+
+	errs = validate.Struct(&test5)
+	NotEqual(t, errs, nil)
+
+	ve = errs.(ValidationErrors)
+	Equal(t, len(ve), 1)
+	AssertError(t, errs, "Field1", "Field1", "Field1", "Field1", "excluded_without")
 }
 
 func TestExcludedWithAll(t *testing.T) {
@@ -14831,6 +15235,10 @@ func TestCveFormatValidation(t *testing.T) {
 		{"CVE-3000-0001", "cve", false},
 		{"CVE-1999-0000", "cve", false},
 		{"CVE-2099-0000", "cve", false},
+		{"CVE-2020-0a00", "cve", false},
+		{"CVE-2020-0/00", "cve", false},
+		{"CVE-2020-00a0", "cve", false},
+		{"CVE-2020-000z", "cve", false},
 	}
 
 	validate := New()
@@ -14901,18 +15309,90 @@ func TestPostCodeByIso3166Alpha2(t *testing.T) {
 		value    string
 		expected bool
 	}{
+		"AL": {
+			{"1234", true},
+			{"12345", false},
+		},
+		"GB": {
+			{"EC1A 1BB", true},
+			{"CF10 1B1H", false},
+			// the pattern's top level `|` sits between `^` and `$`, so the
+			// non-`GIR` branches were not anchored and any string ending in a
+			// valid postcode, or in a BFPO number, was accepted
+			{"junkEC1A 1BB", false},
+			{"prefixBFPO 1234", false},
+			{"BFPO 1234", true},
+			{"EC1A 1BBjunk", false},
+		},
+		"GI": {
+			{"GX11 1AA", true},
+			{"GX111AA", true},
+			{"GI12 3AB", false},
+			{"12345", false},
+		},
+		"IE": {
+			{"H54 RX46", true},
+			{"D6W E4E2", true},
+			{"H54RX46", true},
+			{"12345", false},
+		},
+		"IL": {
+			{"64928", true},
+			{"6492806", true},
+			{"649281", false},
+			{"1234", false},
+			{"ABCDEF", false},
+		},
+		"CR": {
+			{"10101", true},
+			{"12345", true},
+			{"1234", false},
+			{"123456", false},
+			{"123-4567", false},
+			{" 10101", false},
+			{"10101 ", false},
+			{"junk123-4567", false},
+			{"prefix123-4567", false},
+			{"123-4567xyz", false},
+			{"junk12345", false},
+			{"12345junk", false},
+		},
+		"VI": {
+			{"00803", true},
+			{"1234567", false},
+		},
 		"VN": {
 			{"ABC", false},
 			{"700000", true},
 			{"A1", false},
 		},
-		"GB": {
-			{"EC1A 1BB", true},
-			{"CF10 1B1H", false},
-		},
-		"VI": {
-			{"00803", true},
+		"TW": {
+			{"100", true},    // 3 digits (Valid)
+			{"10042", true},  // 5 digits (Valid)
+			{"106409", true}, // 6 digits (Valid)
+			{"040", true},    // Leading zero (Valid)
+			{"12", false},    // Too short
+			{"1234", false},  // 4 digits (Invalid)
 			{"1234567", false},
+			{"100-42", false}, // Contains hyphen (Invalid for strict numeric check)
+			{"abcdef", false}, // Letters (Invalid)
+		},
+		"NG": {
+			{"930283", true},          // former six-digit code
+			{"EK-01-A03-FK-01", true}, // 11-character code, hyphenated
+			{"EK 01 A03 FK 01", true},
+			{"EK01A03FK01", true},
+			{"EK-01 A03-FK-01", true}, // separators may differ
+			{"EK 01-A03 FK 01", true},
+			{"EK-00-A03-FK-01", false}, // LGA runs from 01 to 99
+			{"EK-01-A03-FK-00", false}, // unit runs from 01 to 99
+			{"EK-01-A03-FK-1", false},
+			{"EK-01-A03-FK-011", false},
+			{"E1-01-A03-FK-01", false},
+			{"EK--01-A03-FK-01", false}, // duplicate separator
+			{"-EK-01-A03-FK-01", false}, // leading separator
+			{"EK-01-A03-FK-01-", false}, // trailing separator
+			{"93028", false},
 		},
 		"LC": {
 			// not support regexp for post code
@@ -14921,6 +15401,35 @@ func TestPostCodeByIso3166Alpha2(t *testing.T) {
 		"XX": {
 			// not support country
 			{"123456", false},
+		},
+		"KZ": {
+			{"010013", true},
+			{"Z00Y5M7", true},
+			{"L16T0H2", true},
+			{"Z00Y5M", false},
+			{"Z00Y57M", false},
+			{"1234567", false},
+			{"Z00Y5M70", false},
+		},
+		"KR": {
+			// five digits since 2015-08-01, the six digit format was abolished
+			{"06236", true},
+			{"03187", true},
+			{"135-080", false},
+			{"135080", false},
+			{"0623", false},
+			{"0623A", false},
+		},
+		"LI": {
+			{"9485", true},
+			{"9497", true},
+			{"9484", false},
+			{"9498", false},
+			// as with GB, the second branch of `^(948[5-9])|(949[0-7])$` fell
+			// outside the `^` assertion, so any string ending in 9490-9497 was
+			// accepted
+			{"9485junk", false},
+			{"x9497", false},
 		},
 	}
 
@@ -14949,13 +15458,27 @@ func TestPostCodeByIso3166Alpha2Field(t *testing.T) {
 		CountryCode interface{}
 		expected    bool
 	}{
+		{"1234", "AL", true},
+		{"12345", "AL", false},
+		{"EC1A 1BB", "GB", true},
+		{"CF10 1B1H", "GB", false},
+		{"GX11 1AA", "GI", true},
+		{"GX11 1AB", "GI", false},
+		{"010013", "KZ", true},
+		{"Z00Y5M7", "KZ", true},
+		{"Z00Y57M", "KZ", false},
+		{"H54 RX46", "IE", true},
+		{"D6W E4E2", "IE", true},
+		{"12345", "IE", false},
+		{"64928", "IL", true},
+		{"6492806", "IL", true},
+		{"649281", "IL", false},
+		{"1234", "IL", false},
+		{"00803", "VI", true},
+		{"1234567", "VI", false},
 		{"ABC", "VN", false},
 		{"700000", "VN", true},
 		{"A1", "VN", false},
-		{"EC1A 1BB", "GB", true},
-		{"CF10 1B1H", "GB", false},
-		{"00803", "VI", true},
-		{"1234567", "VI", false},
 		{"123456", "LC", false}, // not support regexp for post code
 		{"123456", "XX", false}, // not support country
 	}
@@ -17326,4 +17849,357 @@ func FuzzMapKeyString(f *testing.F) {
 			}
 		}
 	})
+}
+
+func TestBCP47StrictDuplicateVariants(t *testing.T) {
+	validate := New()
+	for _, value := range []string{
+		"de-1901-1901", "de-DE-1901-1901", "sl-rozaj-rozaj",
+		"sl-rozaj-biske-rozaj", "sl-ROZAJ-rozaj",
+	} {
+		t.Run(value, func(t *testing.T) {
+			if err := validate.Var(value, "bcp47_strict_language_tag"); err == nil {
+				t.Errorf("duplicate variant accepted: %s", value)
+			}
+		})
+	}
+	for _, value := range []string{
+		"de-DE-1901", "sl-rozaj-biske", "sl-ROZAJ-biske", "de-1901-x-1901", "de-x-rozaj-rozaj",
+	} {
+		t.Run(value, func(t *testing.T) {
+			if err := validate.Var(value, "bcp47_strict_language_tag"); err != nil {
+				t.Errorf("valid tag rejected: %s: %v", value, err)
+			}
+		})
+	}
+}
+
+func TestBCP47StrictMultipleExtensions(t *testing.T) {
+	validate := New()
+
+	valid := []string{
+		"en-a-bbb",
+		"en-a-bb-c-dd",
+		"en-a-bb-c-dd-e-ff",
+		"en-a-bbb-b-ccc",
+		"en-b-ccc-a-bbb",
+		"en-a-bbb-b-ccc-c-ddd",
+		"en-A-bbb-B-ccc",
+		"en-0-ab-1-cd-z-ef",
+		"en-0-ab-a-cd-1-ef-z-gh",
+		"en-u-ca-gregory-t-ja",
+		"de-DE-t-en-u-co-phonebk",
+		"en-t-d0-ascii-u-ca-gregory",
+		"en-x-a",
+		"en-a-bbb-x-a-ccc",
+		"en-a-bbb-b-ccc-x-a-b",
+		"en-a-bbb-xa-cd-b-ef",
+	}
+	for _, value := range valid {
+		t.Run("valid/"+value, func(t *testing.T) {
+			if err := validate.Var(value, "bcp47_strict_language_tag"); err != nil {
+				t.Errorf("valid tag rejected: %s: %v", value, err)
+			}
+		})
+	}
+
+	invalid := []string{
+		"en-a-bbb-a-ccc",
+		"en-a-bbb-A-ccc",
+		"en-a-bbb-b-ccc-a-ddd",
+		"en-0-ab-0-cd",
+		"en-u-ca-gregory-u-nu-latn",
+		"en-a-bbb-t-1234",
+		"en-t-1234-a-bbb",
+		"en-a-bbb-u-ca-gregory-ca-buddhist",
+		"en-a-bbb-x-",
+	}
+	for _, value := range invalid {
+		t.Run("invalid/"+value, func(t *testing.T) {
+			if err := validate.Var(value, "bcp47_strict_language_tag"); err == nil {
+				t.Errorf("invalid tag accepted: %s", value)
+			}
+		})
+	}
+}
+
+func TestRequiredIfFloat64FieldValidation(t *testing.T) {
+	type Test struct {
+		Price float64
+		Note  string `validate:"required_if=Price 9.99"`
+	}
+
+	validate := New()
+
+	errs := validate.Struct(Test{Price: 9.99})
+	AssertError(t, errs, "Test.Note", "Test.Note", "Note", "Note", "required_if")
+
+	errs = validate.Struct(Test{Price: 9.99, Note: "sale"})
+	Equal(t, errs, nil)
+
+	errs = validate.Struct(Test{Price: 1.5})
+	Equal(t, errs, nil)
+}
+
+func TestOmitZeroNilableKindsValidation(t *testing.T) {
+	type Test struct {
+		Ch chan int `validate:"omitzero,required"`
+		Fn func()   `validate:"omitzero,required"`
+	}
+
+	validate := New()
+
+	// Nil chan/func are zero values and must be skipped.
+	errs := validate.Struct(Test{})
+	Equal(t, errs, nil)
+
+	// Non-nil chan/func are not zero, so the following validators run and pass.
+	errs = validate.Struct(Test{Ch: make(chan int), Fn: func() {}})
+	Equal(t, errs, nil)
+}
+
+func TestUniqueBadFieldPanics(t *testing.T) {
+	validate := New()
+
+	PanicMatches(t, func() { _ = validate.Var([]string{"a", "b"}, "unique=Name") }, "Bad field type string")
+
+	type BadName struct {
+		A string `validate:"unique=Missing"`
+	}
+	PanicMatches(t, func() { _ = validate.Struct(BadName{A: "x"}) }, "Bad field name provided Missing")
+
+	type BadKind struct {
+		A string `validate:"unique=B"`
+		B int
+	}
+	PanicMatches(t, func() { _ = validate.Struct(BadKind{A: "x", B: 1}) }, "Bad field type string:int")
+}
+
+func TestBadFieldTypePanics(t *testing.T) {
+	validate := New()
+
+	PanicMatches(t, func() { _ = validate.Var(1, "http_url") }, "Bad field type int")
+	PanicMatches(t, func() { _ = validate.Var(1, "https_url") }, "Bad field type int")
+	PanicMatches(t, func() { _ = validate.Var(1, "filepath") }, "Bad field type int")
+	PanicMatches(t, func() { _ = validate.Var(1, "dirpath") }, "Bad field type int")
+	PanicMatches(t, func() { _ = validate.Var(1.5, "iso4217_numeric") }, "Bad field type float64")
+	PanicMatches(t, func() { _ = validate.Var(1.5, "luhn_checksum") }, "Bad field type float64")
+	PanicMatches(t, func() { _ = validate.Var("abc", "spicedb=bogus") }, "Unrecognized parameter: bogus")
+}
+
+func TestIsoNumericUintValidation(t *testing.T) {
+	validate := New()
+
+	tests := []struct {
+		value       any
+		tag         string
+		expectedNil bool
+	}{
+		{uint(250), "iso3166_1_alpha_numeric", true},  // France
+		{uint16(1), "iso3166_1_alpha_numeric", false}, // unassigned
+		{uint(250), "iso3166_1_alpha_numeric_eu", true},
+		{uint(840), "iso3166_1_alpha_numeric_eu", false}, // US is not in the EU
+		{uint(978), "iso4217_numeric", true},             // EUR
+		{uint32(1), "iso4217_numeric", false},
+	}
+
+	for i, tt := range tests {
+		errs := validate.Var(tt.value, tt.tag)
+		if (tt.expectedNil && errs != nil) || (!tt.expectedNil && errs == nil) {
+			t.Fatalf("Index: %d value: %v tag: %s failed Error: %v", i, tt.value, tt.tag, errs)
+		}
+	}
+}
+
+func TestFilePathAndDirPathTrailingSeparator(t *testing.T) {
+	validate := New()
+	sep := string(os.PathSeparator)
+	missing := filepath.Join(t.TempDir(), "does-not-exist")
+
+	// A non-existent path ending in a separator names a directory, not a file.
+	errs := validate.Var(missing+sep, "filepath")
+	AssertError(t, errs, "", "", "", "", "filepath")
+
+	// A non-existent path without trailing separator is not a dirpath.
+	errs = validate.Var(missing, "dirpath")
+	AssertError(t, errs, "", "", "", "", "dirpath")
+
+	// A non-existent path with trailing separator is a valid dirpath.
+	errs = validate.Var(missing+sep, "dirpath")
+	Equal(t, errs, nil)
+}
+
+func TestFieldLevelGetStructFieldOK2(t *testing.T) {
+	type Test struct {
+		Ptr   *string
+		Val   string
+		A     string `validate:"fl_ok2=Ptr"`
+		B     string `validate:"fl_ok2=Val"`
+		C     string `validate:"fl_ok2=Missing"`
+		NilPt string `validate:"fl_ok2_nil=Ptr"`
+	}
+
+	type result struct {
+		kind     reflect.Kind
+		nullable bool
+		found    bool
+	}
+	got := map[string]result{}
+
+	validate := New()
+	err := validate.RegisterValidation("fl_ok2", func(fl FieldLevel) bool {
+		_, kind, nullable, found := fl.GetStructFieldOK2()
+		got[fl.StructFieldName()] = result{kind, nullable, found}
+		return true
+	})
+	Equal(t, err, nil)
+
+	err = validate.RegisterValidation("fl_ok2_nil", func(fl FieldLevel) bool {
+		_, kind, nullable, found := fl.GetStructFieldOK2()
+		got[fl.StructFieldName()] = result{kind, nullable, found}
+		return true
+	})
+	Equal(t, err, nil)
+
+	s := "x"
+	Equal(t, validate.Struct(Test{Ptr: &s, Val: "y"}), nil)
+
+	// Non-nil pointer is dereferenced and reported as nullable.
+	Equal(t, got["A"], result{reflect.String, true, true})
+	// Plain value is not nullable.
+	Equal(t, got["B"], result{reflect.String, false, true})
+	// Unknown field is not found.
+	Equal(t, got["C"].found, false)
+
+	Equal(t, validate.Struct(Test{}), nil)
+
+	// Nil pointer stays a pointer and is still found.
+	Equal(t, got["NilPt"], result{reflect.Ptr, true, true})
+}
+
+func TestFieldLevelGetStructFieldOKAdvanced(t *testing.T) {
+	type Inner struct {
+		Name string
+	}
+
+	type Test struct {
+		Inner Inner
+		A     string `validate:"fl_adv=Inner.Name"`
+		B     string `validate:"fl_adv=Inner.Missing"`
+	}
+
+	validate := New()
+	err := validate.RegisterValidation("fl_adv", func(fl FieldLevel) bool {
+		field, kind, found := fl.GetStructFieldOKAdvanced(fl.Parent(), fl.Param())
+		if !found {
+			return false
+		}
+		return kind == reflect.String && field.String() == fl.Field().String()
+	})
+	Equal(t, err, nil)
+
+	errs := validate.Struct(Test{Inner: Inner{Name: "abc"}, A: "abc"})
+	AssertError(t, errs, "Test.B", "Test.B", "B", "B", "fl_adv")
+
+	errs = validate.Struct(Test{Inner: Inner{Name: "abc"}, A: "xyz"})
+	AssertError(t, errs, "Test.A", "Test.A", "A", "A", "fl_adv")
+	AssertError(t, errs, "Test.B", "Test.B", "B", "B", "fl_adv")
+}
+
+func TestOmitNilNilableKinds(t *testing.T) {
+	type Test struct {
+		Slice []int          `validate:"omitnil,min=1"`
+		Map   map[string]int `validate:"omitnil,min=1"`
+	}
+
+	validate := New()
+
+	// Nil slice/map are skipped.
+	errs := validate.Struct(Test{})
+	Equal(t, errs, nil)
+
+	// Empty but non-nil slice/map are validated.
+	errs = validate.Struct(Test{Slice: []int{}, Map: map[string]int{}})
+	AssertError(t, errs, "Test.Slice", "Test.Slice", "Slice", "Slice", "min")
+	AssertError(t, errs, "Test.Map", "Test.Map", "Map", "Map", "min")
+
+	errs = validate.Struct(Test{Slice: []int{1}, Map: map[string]int{"a": 1}})
+	Equal(t, errs, nil)
+}
+
+func TestVarWithKeySkipTags(t *testing.T) {
+	validate := New()
+
+	Equal(t, validate.VarWithKey("field", "", ""), nil)
+	Equal(t, validate.VarWithKey("field", "", "-"), nil)
+
+	errs := validate.VarWithKey("field", "", "required")
+	AssertError(t, errs, "field", "field", "field", "field", "required")
+}
+
+func TestValuerInInterfaceField(t *testing.T) {
+	type Test struct {
+		Data any `validate:"min=3"`
+	}
+
+	validate := New()
+
+	// The Valuer's ValidatorValue is validated, not the wrapper struct.
+	errs := validate.Struct(Test{Data: ValuerTypeWithValueReceiver[string]{Data: "ab"}})
+	AssertError(t, errs, "Test.Data", "Test.Data", "Data", "Data", "min")
+
+	errs = validate.Struct(Test{Data: ValuerTypeWithValueReceiver[string]{Data: "abc"}})
+	Equal(t, errs, nil)
+}
+
+type uuidByteArray [36]byte
+
+func TestUUIDNonStringNonStringer(t *testing.T) {
+	validate := New()
+
+	// Non-string kinds without a String method fall back to reflect.Value.String,
+	// which never yields a valid UUID.
+	var b uuidByteArray
+	copy(b[:], "a987fbc9-4bed-3078-cf07-9141ba07c9f3")
+
+	errs := validate.Var(b, "uuid")
+	AssertError(t, errs, "", "", "", "", "uuid")
+}
+
+type validateFnNonErrorInterface struct{}
+
+func (validateFnNonErrorInterface) Validate() fmt.Stringer { return nil }
+
+func TestValidateFnNonErrorInterfaceReturn(t *testing.T) {
+	type Test struct {
+		Inner validateFnNonErrorInterface `validate:"validateFn=Validate"`
+	}
+
+	errs := New().Struct(Test{})
+	AssertError(t, errs, "Test.Inner", "Test.Inner", "Inner", "Inner", "validateFn")
+}
+
+type selfReferentialValuer struct{}
+
+func (selfReferentialValuer) ValidatorValue() any { return selfReferentialValuer{} }
+
+func TestSelfReferentialValueTermination(t *testing.T) {
+	validate := New()
+
+	// An interface holding a pointer back to itself.
+	type testStruct struct {
+		F any
+	}
+	var x any
+	x = &x
+	Equal(t, validate.Struct(testStruct{F: x}), nil)
+
+	// A self-referential pointer type has no concrete bottom type, so required fails.
+	type P *P
+	var p P
+	p = &p
+	AssertError(t, validate.Var(p, "required"), "", "", "", "", "required")
+
+	// A Valuer returning a value of its own type.
+	Equal(t, validate.Var(selfReferentialValuer{}, "required"), nil)
 }
