@@ -2808,6 +2808,11 @@ func TestTCPAddrValidation(t *testing.T) {
 		{"[::1]:80", true},
 		{"256.0.0.0:1", false},
 		{"[::1]", false},
+		{"[::1]:", false},
+		{"]:", false},
+		{"]:x", false},
+		{"]:80", false},
+		{"]:]", false},
 	}
 
 	validate := New()
@@ -2842,6 +2847,11 @@ func TestTCP6AddrValidation(t *testing.T) {
 		{"[::1]:80", true},
 		{"256.0.0.0:1", false},
 		{"[::1]", false},
+		{"[::1]:", false},
+		{"]:", false},
+		{"]:x", false},
+		{"]:80", false},
+		{"]:]", false},
 	}
 
 	validate := New()
@@ -2911,6 +2921,11 @@ func TestUDPAddrValidation(t *testing.T) {
 		{"[::1]:80", true},
 		{"256.0.0.0:1", false},
 		{"[::1]", false},
+		{"[::1]:", false},
+		{"]:", false},
+		{"]:x", false},
+		{"]:80", false},
+		{"]:]", false},
 	}
 
 	validate := New()
@@ -2945,6 +2960,11 @@ func TestUDP6AddrValidation(t *testing.T) {
 		{"[::1]:80", true},
 		{"256.0.0.0:1", false},
 		{"[::1]", false},
+		{"[::1]:", false},
+		{"]:", false},
+		{"]:x", false},
+		{"]:80", false},
+		{"]:]", false},
 	}
 
 	validate := New()
