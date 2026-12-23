@@ -40,6 +40,10 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 					return
 				}
 
+				if err = ut.AddCardinal("len-string-character", "{0} rakstu zīmes", locales.PluralRuleZero, false); err != nil {
+					return
+				}
+
 				if err = ut.AddCardinal("len-string-character", "{0} rakstu zīme", locales.PluralRuleOne, false); err != nil {
 					return
 				}
@@ -55,6 +59,10 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 				if err = ut.Add("len-items", "{0} vērtībai jāsatur {1}", false); err != nil {
 					return
 				}
+				if err = ut.AddCardinal("len-items-item", "{0} elementi", locales.PluralRuleZero, false); err != nil {
+					return
+				}
+
 				if err = ut.AddCardinal("len-items-item", "{0} elements", locales.PluralRuleOne, false); err != nil {
 					return
 				}
@@ -128,6 +136,10 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 					return
 				}
 
+				if err = ut.AddCardinal("min-string-character", "{0} rakstu zīmes", locales.PluralRuleZero, false); err != nil {
+					return
+				}
+
 				if err = ut.AddCardinal("min-string-character", "{0} rakstu zīme", locales.PluralRuleOne, false); err != nil {
 					return
 				}
@@ -143,6 +155,10 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 				if err = ut.Add("min-items", "{0} jāsatur minimums {1}", false); err != nil {
 					return
 				}
+				if err = ut.AddCardinal("min-items-item", "{0} elementi", locales.PluralRuleZero, false); err != nil {
+					return
+				}
+
 				if err = ut.AddCardinal("min-items-item", "{0} elements", locales.PluralRuleOne, false); err != nil {
 					return
 				}
@@ -216,6 +232,10 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 					return
 				}
 
+				if err = ut.AddCardinal("max-string-character", "{0} rakstu zīmes", locales.PluralRuleZero, false); err != nil {
+					return
+				}
+
 				if err = ut.AddCardinal("max-string-character", "{0} rakstu zīme", locales.PluralRuleOne, false); err != nil {
 					return
 				}
@@ -231,6 +251,10 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 				if err = ut.Add("max-items", "{0} jāsatur maksimums {1}", false); err != nil {
 					return
 				}
+				if err = ut.AddCardinal("max-items-item", "{0} elementi", locales.PluralRuleZero, false); err != nil {
+					return
+				}
+
 				if err = ut.AddCardinal("max-items-item", "{0} elements", locales.PluralRuleOne, false); err != nil {
 					return
 				}
@@ -332,6 +356,10 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 					return
 				}
 
+				if err = ut.AddCardinal("lt-string-character", "{0} rakstu zīmēm", locales.PluralRuleZero, false); err != nil {
+					return
+				}
+
 				if err = ut.AddCardinal("lt-string-character", "{0} rakstu zīmi", locales.PluralRuleOne, false); err != nil {
 					return
 				}
@@ -345,6 +373,10 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 				}
 
 				if err = ut.Add("lt-items", "{0} jāsatur mazāk par {1}", false); err != nil {
+					return
+				}
+
+				if err = ut.AddCardinal("lt-items-item", "{0} elementiem", locales.PluralRuleZero, false); err != nil {
 					return
 				}
 
@@ -449,6 +481,10 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 					return
 				}
 
+				if err = ut.AddCardinal("lte-string-character", "{0} rakstu zīmes", locales.PluralRuleZero, false); err != nil {
+					return
+				}
+
 				if err = ut.AddCardinal("lte-string-character", "{0} rakstu zīme", locales.PluralRuleOne, false); err != nil {
 					return
 				}
@@ -462,6 +498,10 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 				}
 
 				if err = ut.Add("lte-items", "{0} jāsatur maksimums {1}", false); err != nil {
+					return
+				}
+
+				if err = ut.AddCardinal("lte-items-item", "{0} elementi", locales.PluralRuleZero, false); err != nil {
 					return
 				}
 
@@ -566,6 +606,10 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 					return
 				}
 
+				if err = ut.AddCardinal("gt-string-character", "{0} rakstu zīmēm", locales.PluralRuleZero, false); err != nil {
+					return
+				}
+
 				if err = ut.AddCardinal("gt-string-character", "{0} rakstu zīme", locales.PluralRuleOne, false); err != nil {
 					return
 				}
@@ -579,6 +623,10 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 				}
 
 				if err = ut.Add("gt-items", "{0} jāsatur vairāk par {1}", false); err != nil {
+					return
+				}
+
+				if err = ut.AddCardinal("gt-items-item", "{0} elementiem", locales.PluralRuleZero, false); err != nil {
 					return
 				}
 
@@ -683,6 +731,10 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 					return
 				}
 
+				if err = ut.AddCardinal("gte-string-character", "{0} rakstu zīmes", locales.PluralRuleZero, false); err != nil {
+					return
+				}
+
 				if err = ut.AddCardinal("gte-string-character", "{0} rakstu zīme", locales.PluralRuleOne, false); err != nil {
 					return
 				}
@@ -696,6 +748,10 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 				}
 
 				if err = ut.Add("gte-items", "{0} jāsatur minimums {1}", false); err != nil {
+					return
+				}
+
+				if err = ut.AddCardinal("gte-items-item", "{0} elementi", locales.PluralRuleZero, false); err != nil {
 					return
 				}
 
