@@ -5966,6 +5966,7 @@ func TestOneOfValidation(t *testing.T) {
 		{f: "green", t: "oneof=red green"},
 		{f: "red green", t: "oneof='red green' blue"},
 		{f: "blue", t: "oneof='red green' blue"},
+		{f: "inactive,active", t: "oneof=active 'inactive0x2Cactive'"},
 		{f: 5, t: "oneof=5 6"},
 		{f: 6, t: "oneof=5 6"},
 		{f: int8(6), t: "oneof=5 6"},
@@ -5992,6 +5993,7 @@ func TestOneOfValidation(t *testing.T) {
 		{f: "", t: "oneof=red green"},
 		{f: "yellow", t: "oneof=red green"},
 		{f: "green", t: "oneof='red green' blue"},
+		{f: "inactive", t: "oneof=active 'inactive0x2Cactive'"},
 		{f: 5, t: "oneof=red green"},
 		{f: 6, t: "oneof=red green"},
 		{f: 6, t: "oneof=7"},
@@ -6016,6 +6018,61 @@ func TestOneOfValidation(t *testing.T) {
 	PanicMatches(t, func() {
 		_ = validate.Var(3.14, "oneof=red green")
 	}, "Bad field type float64")
+}
+
+func TestHexEscapeInTagParams(t *testing.T) {
+	validate := New()
+	validate.RegisterAlias("hexalias", "oneof='a0x2Cb' c")
+
+	type requiredIf struct {
+		Kind  string
+		Value string `validate:"required_if=Kind 'a0x2Cb'"`
+	}
+
+	tests := []struct {
+		name  string
+		value interface{}
+		tag   string // empty means value is validated as a struct
+		valid bool
+	}{
+		{"eq comma", "a,b", "eq=a0x2Cb", true},
+		{"eq comma mismatch", "a", "eq=a0x2Cb", false},
+		{"eq pipe", "a|b", "eq=a0x7Cb", true},
+		{"eq pipe mismatch", "a", "eq=a0x7Cb", false},
+		{"ne comma", "a,b", "ne=a0x2Cb", false},
+		{"contains comma", "a,b", "contains=0x2C", true},
+		{"contains comma mismatch", "ab", "contains=0x2C", false},
+		{"startswith pipe", "a|b", "startswith=a0x7C", true},
+		{"oneof pipe", "a|b", "oneof='a0x7Cb' c", true},
+		{"both escapes", "a,b|c", "eq=a0x2Cb0x7Cc", true},
+		{"or", "a,b", "eq=x|eq=a0x2Cb", true},
+		{"alias", "a,b", "hexalias", true},
+		{"alias mismatch", "a", "hexalias", false},
+		{"dive", []string{"a,b"}, "dive,eq=a0x2Cb", true},
+		{"dive mismatch", []string{"a"}, "dive,eq=a0x2Cb", false},
+		{"map keys", map[string]string{"a,b": "x"}, "dive,keys,eq=a0x2Cb,endkeys", true},
+		{"map keys mismatch", map[string]string{"a": "x"}, "dive,keys,eq=a0x2Cb,endkeys", false},
+		{"required_if match", requiredIf{Kind: "a,b"}, "", false},
+		{"required_if no match", requiredIf{Kind: "a"}, "", true},
+		{"lowercase is literal", "a0x2cb", "eq=a0x2cb", true},
+		{"other hex is literal", "a0x20b", "eq=a0x20b", true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var err error
+			if tt.tag == "" {
+				err = validate.Struct(tt.value)
+			} else {
+				err = validate.Var(tt.value, tt.tag)
+			}
+			if tt.valid {
+				Equal(t, err, nil)
+			} else {
+				NotEqual(t, err, nil)
+			}
+		})
+	}
 }
 
 func TestOneOfCIValidation(t *testing.T) {

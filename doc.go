@@ -184,6 +184,15 @@ so the above will become excludesall=0x7C
 		Field `validate:"excludesall=0x7C"` // GOOD! Use the UTF-8 hex representation.
 	}
 
+Both escapes work in the parameter of any tag, not just excludesall. For example,
+inside a quoted oneof option:
+
+	type Test struct {
+		Status string `validate:"oneof=active 'inactive0x2Cactive'"`
+	}
+
+This accepts either "active" or "inactive,active".
+
 # Build tags
 
 The library provides a build tag for build size optimizations. If you are not using
