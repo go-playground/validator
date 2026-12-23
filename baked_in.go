@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"net"
 	"net/mail"
+	"net/netip"
 	"net/url"
 	"os"
 	"reflect"
@@ -2751,69 +2752,68 @@ func hasMaxOf(fl FieldLevel) bool {
 	return isLte(fl)
 }
 
-// isTCP4AddrResolvable is the validation function for validating if the field's value is a resolvable tcp4 address.
-func isTCP4AddrResolvable(fl FieldLevel) bool {
-	if !isIP4Addr(fl) {
+// isIPPort reports whether val is an "ip:port" address for network, which is
+// "tcp" or "udp", optionally followed by "4" or "6" to restrict the IP version.
+// The port must not be empty, but it may be 0 or a service name.
+func isIPPort(val, network string) bool {
+	host, port, err := net.SplitHostPort(val)
+	if err != nil || port == "" {
 		return false
 	}
 
-	_, err := net.ResolveTCPAddr("tcp4", fl.Field().String())
+	ip, err := netip.ParseAddr(host)
+	if err != nil || ip.Zone() != "" || ip.Is4In6() {
+		return false
+	}
+
+	// Only IPv6 addresses may be enclosed in brackets.
+	if ip.Is4() && val[0] == '[' {
+		return false
+	}
+
+	switch network[len(network)-1] {
+	case '4':
+		if !ip.Is4() {
+			return false
+		}
+	case '6':
+		if !ip.Is6() {
+			return false
+		}
+	}
+
+	_, err = net.DefaultResolver.LookupPort(context.Background(), network, port)
 	return err == nil
+}
+
+// isTCP4AddrResolvable is the validation function for validating if the field's value is a resolvable tcp4 address.
+func isTCP4AddrResolvable(fl FieldLevel) bool {
+	return isIPPort(fl.Field().String(), "tcp4")
 }
 
 // isTCP6AddrResolvable is the validation function for validating if the field's value is a resolvable tcp6 address.
 func isTCP6AddrResolvable(fl FieldLevel) bool {
-	if !isIP6Addr(fl) {
-		return false
-	}
-
-	_, err := net.ResolveTCPAddr("tcp6", fl.Field().String())
-
-	return err == nil
+	return isIPPort(fl.Field().String(), "tcp6")
 }
 
 // isTCPAddrResolvable is the validation function for validating if the field's value is a resolvable tcp address.
 func isTCPAddrResolvable(fl FieldLevel) bool {
-	if !isIP4Addr(fl) && !isIP6Addr(fl) {
-		return false
-	}
-
-	_, err := net.ResolveTCPAddr("tcp", fl.Field().String())
-
-	return err == nil
+	return isIPPort(fl.Field().String(), "tcp")
 }
 
 // isUDP4AddrResolvable is the validation function for validating if the field's value is a resolvable udp4 address.
 func isUDP4AddrResolvable(fl FieldLevel) bool {
-	if !isIP4Addr(fl) {
-		return false
-	}
-
-	_, err := net.ResolveUDPAddr("udp4", fl.Field().String())
-
-	return err == nil
+	return isIPPort(fl.Field().String(), "udp4")
 }
 
 // isUDP6AddrResolvable is the validation function for validating if the field's value is a resolvable udp6 address.
 func isUDP6AddrResolvable(fl FieldLevel) bool {
-	if !isIP6Addr(fl) {
-		return false
-	}
-
-	_, err := net.ResolveUDPAddr("udp6", fl.Field().String())
-
-	return err == nil
+	return isIPPort(fl.Field().String(), "udp6")
 }
 
 // isUDPAddrResolvable is the validation function for validating if the field's value is a resolvable udp address.
 func isUDPAddrResolvable(fl FieldLevel) bool {
-	if !isIP4Addr(fl) && !isIP6Addr(fl) {
-		return false
-	}
-
-	_, err := net.ResolveUDPAddr("udp", fl.Field().String())
-
-	return err == nil
+	return isIPPort(fl.Field().String(), "udp")
 }
 
 // isIP4AddrResolvable is the validation function for validating if the field's value is a resolvable ip4 address.
@@ -2918,32 +2918,6 @@ func isAbstractSocketExists(sockpath string) bool {
 	}
 
 	return false
-}
-
-func isIP4Addr(fl FieldLevel) bool {
-	val := fl.Field().String()
-
-	if idx := strings.LastIndex(val, ":"); idx != -1 {
-		val = val[0:idx]
-	}
-
-	ip := net.ParseIP(val)
-
-	return ip != nil && ip.To4() != nil
-}
-
-func isIP6Addr(fl FieldLevel) bool {
-	val := fl.Field().String()
-
-	if idx := strings.LastIndex(val, ":"); idx != -1 {
-		if idx != 0 && val[idx-1:idx] == "]" {
-			val = val[1 : idx-1]
-		}
-	}
-
-	ip := net.ParseIP(val)
-
-	return ip != nil && ip.To4() == nil
 }
 
 func isHostnameRFC952(fl FieldLevel) bool {
