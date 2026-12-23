@@ -463,7 +463,11 @@ func (v *Validate) StructPartialCtx(ctx context.Context, s interface{}, fields .
 	vd.isPartial = true
 	vd.ffn = nil
 	vd.hasExcludes = false
-	vd.includeExclude = make(map[string]struct{})
+	if vd.includeExclude == nil {
+		vd.includeExclude = make(map[string]struct{})
+	} else {
+		clear(vd.includeExclude) // reuse the pooled map's storage
+	}
 
 	typ := val.Type()
 	name := typ.Name()
@@ -549,7 +553,11 @@ func (v *Validate) StructExceptCtx(ctx context.Context, s interface{}, fields ..
 	vd.isPartial = true
 	vd.ffn = nil
 	vd.hasExcludes = true
-	vd.includeExclude = make(map[string]struct{})
+	if vd.includeExclude == nil {
+		vd.includeExclude = make(map[string]struct{})
+	} else {
+		clear(vd.includeExclude) // reuse the pooled map's storage
+	}
 
 	typ := val.Type()
 	name := typ.Name()
