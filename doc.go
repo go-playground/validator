@@ -824,6 +824,13 @@ in a field of the struct specified via a parameter.
 	// For slices of struct:
 	Usage: unique=field
 
+Slices, maps and values containing them are compared with reflect.DeepEqual, so
+a nil slice and an empty slice are different. Each such value is compared with
+all the previous ones, so limit the length of untrusted input first, and limit
+its nesting depth when decoding it:
+
+	Usage: max=100,unique
+
 # ValidateFn
 
 This validates that an object responds to a method that can return error or bool.

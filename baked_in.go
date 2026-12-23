@@ -395,29 +395,38 @@ func typeIsSafelyHashable(t reflect.Type) bool {
 	}
 }
 
-// newUniqueCheck returns a check func reporting whether a key was
-// already recorded; if not, it records it and reports false.
-func newUniqueCheck(elemType reflect.Type) func(interface{}) bool {
-	seen := make(map[interface{}]struct{})
-	var unhashable []interface{}
-	safelyHashable := typeIsSafelyHashable(elemType)
+// uniqueTracker records the keys isUnique has already seen.
+type uniqueTracker struct {
+	seen map[interface{}]struct{}
+	// unhashable is nil when every key is safely hashable. It is a pointer so
+	// that seen can stay on the stack, a plain slice moves it to the heap.
+	unhashable *[]interface{}
+}
 
-	return func(key interface{}) bool {
-		if safelyHashable || key == nil || reflect.ValueOf(key).Comparable() {
-			if _, ok := seen[key]; ok {
-				return true
-			}
-			seen[key] = struct{}{}
-			return false
+func newUniqueTracker(keyType reflect.Type) uniqueTracker {
+	t := uniqueTracker{seen: make(map[interface{}]struct{})}
+	if !typeIsSafelyHashable(keyType) {
+		t.unhashable = new([]interface{})
+	}
+	return t
+}
+
+// check reports whether key was already recorded; if not, it records it.
+func (t *uniqueTracker) check(key interface{}) bool {
+	if t.unhashable == nil || key == nil || reflect.ValueOf(key).Comparable() {
+		if _, ok := t.seen[key]; ok {
+			return true
 		}
-		for _, prev := range unhashable {
-			if reflect.DeepEqual(prev, key) {
-				return true
-			}
-		}
-		unhashable = append(unhashable, key)
+		t.seen[key] = struct{}{}
 		return false
 	}
+	for _, prev := range *t.unhashable {
+		if reflect.DeepEqual(prev, key) {
+			return true
+		}
+	}
+	*t.unhashable = append(*t.unhashable, key)
+	return false
 }
 
 func derefType(t reflect.Type) reflect.Type {
@@ -449,11 +458,11 @@ func isUnique(fl FieldLevel) bool {
 
 	switch field.Kind() {
 	case reflect.Slice, reflect.Array:
-		var check func(interface{}) bool
+		var tracker uniqueTracker
 		if param == "" {
-			check = newUniqueCheck(derefType(field.Type().Elem()))
+			tracker = newUniqueTracker(derefType(field.Type().Elem()))
 		} else {
-			check = newUniqueCheck(uniqueFieldType(field.Type().Elem(), param))
+			tracker = newUniqueTracker(uniqueFieldType(field.Type().Elem(), param))
 		}
 
 		for i := 0; i < field.Len(); i++ {
@@ -473,7 +482,7 @@ func isUnique(fl FieldLevel) bool {
 					key = elem.Interface()
 				}
 
-				if check(key) {
+				if tracker.check(key) {
 					return false
 				}
 				continue
@@ -483,7 +492,7 @@ func isUnique(fl FieldLevel) bool {
 
 			if elem.Kind() == reflect.Ptr {
 				if elem.IsNil() {
-					if check(nilKey) {
+					if tracker.check(nilKey) {
 						return false
 					}
 					continue
@@ -512,7 +521,7 @@ func isUnique(fl FieldLevel) bool {
 				key = sf.Interface()
 			}
 
-			if check(key) {
+			if tracker.check(key) {
 				return false
 			}
 		}
@@ -520,7 +529,7 @@ func isUnique(fl FieldLevel) bool {
 		return true
 
 	case reflect.Map:
-		check := newUniqueCheck(derefType(field.Type().Elem()))
+		tracker := newUniqueTracker(derefType(field.Type().Elem()))
 
 		for _, k := range field.MapKeys() {
 			val := field.MapIndex(k)
@@ -537,7 +546,7 @@ func isUnique(fl FieldLevel) bool {
 				key = val.Interface()
 			}
 
-			if check(key) {
+			if tracker.check(key) {
 				return false
 			}
 		}
