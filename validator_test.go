@@ -17685,6 +17685,7 @@ func TestCrossFieldNilEmbeddedPointer(t *testing.T) {
 	}
 	type Account struct {
 		*Details
+
 		Name string `validate:"required_if=Kind business"`
 	}
 
