@@ -1123,6 +1123,41 @@ func TestStructPartial(t *testing.T) {
 	AssertError(t, errs, "TestStruct.String", "TestStruct.String", "String", "String", "required")
 }
 
+func TestStructPartialMapKeyWithDot(t *testing.T) {
+	validate := New()
+
+	type Server struct {
+		Name string `validate:"required"`
+		Port int    `validate:"required"`
+	}
+
+	type Cluster struct {
+		Servers map[string]Server              `validate:"dive"`
+		Regions map[string][]map[string]Server `validate:"dive,dive,dive"`
+	}
+
+	cluster := Cluster{
+		Servers: map[string]Server{"web": {}, "db.example.com": {}},
+		Regions: map[string][]map[string]Server{"eu.west": {{"db.example.com": {}}}},
+	}
+
+	errs := validate.StructPartial(cluster, "Servers[db.example.com].Name")
+	Equal(t, len(errs.(ValidationErrors)), 1)
+	AssertError(t, errs, "Cluster.Servers[db.example.com].Name", "Cluster.Servers[db.example.com].Name", "Name", "Name", "required")
+
+	errs = validate.StructPartial(cluster, "Regions[eu.west][0][db.example.com].Name")
+	Equal(t, len(errs.(ValidationErrors)), 1)
+	AssertError(t, errs, "Cluster.Regions[eu.west][0][db.example.com].Name", "Cluster.Regions[eu.west][0][db.example.com].Name", "Name", "Name", "required")
+
+	cluster.Servers["db.example.com"] = Server{Name: "db"}
+	errs = validate.StructPartial(cluster, "Servers[db.example.com].Name")
+	Equal(t, errs, nil)
+
+	// an unclosed bracket must neither panic nor loop forever
+	errs = validate.StructPartial(cluster, "Regions[eu.west][0")
+	Equal(t, errs, nil)
+}
+
 func TestCrossStructLteFieldValidation(t *testing.T) {
 	var errs error
 	validate := New()

@@ -469,7 +469,7 @@ func (v *Validate) StructPartialCtx(ctx context.Context, s interface{}, fields .
 	name := typ.Name()
 
 	for _, k := range fields {
-		flds := strings.Split(k, namespaceSeparator)
+		flds := splitNamespace(k)
 		if len(flds) > 0 {
 			vd.misc = append(vd.misc[0:0], name...)
 			// Don't append empty name for unnamed structs
@@ -486,6 +486,9 @@ func (v *Validate) StructPartialCtx(ctx context.Context, s interface{}, fields .
 						vd.includeExclude[string(vd.misc)] = struct{}{}
 
 						idx2 := strings.Index(s, rightBracket)
+						if idx2 == -1 {
+							break // unclosed bracket, nothing left to match
+						}
 						idx2++
 						vd.misc = append(vd.misc, s[idx:idx2]...)
 						vd.includeExclude[string(vd.misc)] = struct{}{}
