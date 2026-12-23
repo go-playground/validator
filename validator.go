@@ -277,12 +277,6 @@ OUTER:
 				if field.IsNil() {
 					return
 				}
-			default:
-				// the field was already dereferenced, so a valid field means
-				// the pointer or interface was not nil; no need to box to check
-				if v.fldIsPointer && !field.IsValid() {
-					return
-				}
 			}
 
 			ct = ct.next
@@ -331,7 +325,13 @@ OUTER:
 				var pv string
 				reusableCF := &cField{}
 
-				for _, key := range current.MapKeys() {
+				// The map is walked as a range statement would walk it: an entry removed
+				// before it is reached is skipped, and one added during the dive may or
+				// may not be validated.
+				for iter := current.MapRange(); iter.Next(); {
+					// Read the key and value together, as `for k, v := range m` does,
+					// so a validator that changes the map cannot alter this entry.
+					key, val := iter.Key(), iter.Value()
 					pv = mapKeyString(key)
 
 					v.misc = append(v.misc[0:0], cf.name...)
@@ -356,10 +356,9 @@ OUTER:
 						v.traverseField(ctx, parent, key, ns, structNs, reusableCF, ct.keys)
 						// can be nil when just keys being validated
 						if ct.next != nil {
-							v.traverseField(ctx, parent, current.MapIndex(key), ns, structNs, reusableCF, ct.next)
+							v.traverseField(ctx, parent, val, ns, structNs, reusableCF, ct.next)
 						} else {
 							// Struct fallback when map values are structs
-							val := current.MapIndex(key)
 							switch val.Kind() {
 							case reflect.Ptr:
 								if val.Elem().Kind() == reflect.Struct {
@@ -371,7 +370,7 @@ OUTER:
 							}
 						}
 					} else {
-						v.traverseField(ctx, parent, current.MapIndex(key), ns, structNs, reusableCF, ct)
+						v.traverseField(ctx, parent, val, ns, structNs, reusableCF, ct)
 					}
 				}
 
@@ -519,6 +518,23 @@ OUTER:
 	}
 }
 
+// mapKeyString returns fmt.Sprintf("%v", key). String and integer keys whose types have no
+// methods, and so cannot implement fmt.Stringer, fmt.Formatter or error, are formatted
+// directly, skipping fmt's allocations.
+func mapKeyString(key reflect.Value) string {
+	if key.NumMethod() == 0 {
+		switch key.Kind() {
+		case reflect.String:
+			return key.String()
+		case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+			return strconv.FormatInt(key.Int(), 10)
+		case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+			return strconv.FormatUint(key.Uint(), 10)
+		}
+	}
+	return fmt.Sprintf("%v", key)
+}
+
 // nsString appends name to ns using at most one allocation,
 // leaving the shared ns buffer untouched.
 func nsString(ns []byte, name string) string {
@@ -540,42 +556,6 @@ func appendAltName(ns []byte, altName string) string {
 		ns = ns[:n-1]
 	}
 	return string(ns)
-}
-
-// mapKeyString formats a map key for use within a field namespace.
-// It matches the output of fmt.Sprintf("%v", key) for the
-// common key kinds without boxing the key into an interface.
-func mapKeyString(key reflect.Value) string {
-	// A key type with methods may implement fmt.Stringer or fmt.Formatter,
-	// which the %v fallback below honors for the underlying value; the fast
-	// paths below would ignore them. Method-less types cannot have them.
-	if key.Type().NumMethod() == 0 {
-		switch key.Kind() {
-		case reflect.String:
-			return key.String()
-		case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-			return strconv.FormatInt(key.Int(), 10)
-		case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
-			return strconv.FormatUint(key.Uint(), 10)
-		case reflect.Bool:
-			return strconv.FormatBool(key.Bool())
-		case reflect.Float32:
-			return strconv.FormatFloat(key.Float(), 'g', -1, 32)
-		case reflect.Float64:
-			return strconv.FormatFloat(key.Float(), 'g', -1, 64)
-		}
-	}
-	// Keep interfaces wrapped: fmt prints pointers nested in an interface
-	// as addresses. Unwrapping them would print composite values instead.
-	if key.Kind() != reflect.Interface && key.CanInterface() {
-		value := key.Interface()
-		// fmt treats a reflect.Value argument specially. Keep the outer
-		// value so a key that is itself a reflect.Value is not unwrapped.
-		if _, ok := value.(reflect.Value); !ok {
-			return fmt.Sprintf("%v", value)
-		}
-	}
-	return fmt.Sprintf("%v", key)
 }
 
 func getValue(val reflect.Value) interface{} {
