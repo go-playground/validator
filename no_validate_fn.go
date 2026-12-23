@@ -24,8 +24,18 @@ func isValidateFn(fl FieldLevel) bool {
 
 func tryCallValidateFn(field reflect.Value, validateFn string) (bool, error) {
 	method := field.MethodByName(validateFn)
-	if field.CanAddr() && !method.IsValid() {
-		method = field.Addr().MethodByName(validateFn)
+	if !method.IsValid() {
+		if field.CanAddr() {
+			method = field.Addr().MethodByName(validateFn)
+		} else {
+			// The field is not addressable (e.g. the struct was passed by
+			// value, or the value came from a map), so a pointer-receiver
+			// method cannot be reached through it. Call it on an
+			// addressable copy instead of reporting it as not found.
+			cp := reflect.New(field.Type())
+			cp.Elem().Set(field)
+			method = cp.MethodByName(validateFn)
+		}
 	}
 
 	if !method.IsValid() {
