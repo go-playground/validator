@@ -2216,7 +2216,9 @@ func requireCheckFieldValue(
 		return int64(field.Len()) == asInt(value)
 
 	case reflect.Bool:
-		return field.Bool() == (value == "true")
+		// Accept the same spellings as eq. Any other value still means false.
+		b, _ := strconv.ParseBool(value)
+		return field.Bool() == b
 
 	case reflect.Ptr:
 		if field.IsNil() {

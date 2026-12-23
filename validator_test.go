@@ -17958,3 +17958,35 @@ func TestSelfReferentialValueTermination(t *testing.T) {
 	// A Valuer returning a value of its own type.
 	Equal(t, validate.Var(selfReferentialValuer{}, "required"), nil)
 }
+
+func TestConditionalBoolParamSpellings(t *testing.T) {
+	type Test struct {
+		Flag           bool
+		FlagPtr        *bool
+		RequiredIf     string `validate:"required_if=Flag 1"`
+		RequiredUnless string `validate:"required_unless=Flag TRUE"`
+		ExcludedIf     string `validate:"excluded_if=Flag t"`
+		ExcludedUnless string `validate:"excluded_unless=Flag T"`
+		SkipUnless     string `validate:"skip_unless=FlagPtr True"`
+	}
+
+	validate := New()
+	yes, no := true, false
+
+	errs := validate.Struct(Test{Flag: true, FlagPtr: &yes})
+	NotEqual(t, errs, nil)
+	Equal(t, len(errs.(ValidationErrors)), 2)
+	AssertError(t, errs, "Test.RequiredIf", "Test.RequiredIf", "RequiredIf", "RequiredIf", "required_if")
+	AssertError(t, errs, "Test.SkipUnless", "Test.SkipUnless", "SkipUnless", "SkipUnless", "skip_unless")
+
+	errs = validate.Struct(Test{Flag: true, FlagPtr: &yes, RequiredIf: "a", ExcludedIf: "a", SkipUnless: "a"})
+	NotEqual(t, errs, nil)
+	Equal(t, len(errs.(ValidationErrors)), 1)
+	AssertError(t, errs, "Test.ExcludedIf", "Test.ExcludedIf", "ExcludedIf", "ExcludedIf", "excluded_if")
+
+	errs = validate.Struct(Test{Flag: false, FlagPtr: &no, ExcludedUnless: "a"})
+	NotEqual(t, errs, nil)
+	Equal(t, len(errs.(ValidationErrors)), 2)
+	AssertError(t, errs, "Test.RequiredUnless", "Test.RequiredUnless", "RequiredUnless", "RequiredUnless", "required_unless")
+	AssertError(t, errs, "Test.ExcludedUnless", "Test.ExcludedUnless", "ExcludedUnless", "ExcludedUnless", "excluded_unless")
+}
