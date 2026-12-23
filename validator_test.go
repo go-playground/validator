@@ -858,6 +858,13 @@ func TestAliasWithOrOperator(t *testing.T) {
 }
 
 func TestNilValidator(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		// Recovering from a nil dereference can overflow the goroutine stack on
+		// CPUs with AMX, which some GitHub runners have, and crash the test binary.
+		// Remove this once the Go versions used in CI include the fix.
+		t.Skip("skipped due to https://github.com/golang/go/issues/81238")
+	}
+
 	type TestStruct struct {
 		Test string `validate:"required"`
 	}
