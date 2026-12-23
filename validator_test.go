@@ -17676,6 +17676,31 @@ func TestFilePathAndDirPathTrailingSeparator(t *testing.T) {
 	Equal(t, errs, nil)
 }
 
+func TestCrossFieldNilEmbeddedPointer(t *testing.T) {
+	type Base struct {
+		Kind string
+	}
+	type Details struct {
+		*Base
+	}
+	type Account struct {
+		*Details
+		Name string `validate:"required_if=Kind business"`
+	}
+
+	validate := New()
+	Equal(t, validate.Struct(Account{}), nil)
+	Equal(t, validate.Struct(Account{Details: &Details{}}), nil)
+
+	account := Account{Details: &Details{Base: &Base{Kind: "business"}}}
+	errs := validate.Struct(account)
+	NotEqual(t, errs, nil)
+	AssertError(t, errs, "Account.Name", "Account.Name", "Name", "Name", "required_if")
+
+	account.Name = "Acme"
+	Equal(t, validate.Struct(account), nil)
+}
+
 func TestFieldLevelGetStructFieldOK2(t *testing.T) {
 	type Test struct {
 		Ptr   *string
