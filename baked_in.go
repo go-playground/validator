@@ -372,24 +372,6 @@ func isNoneOfCI(fl FieldLevel) bool {
 	return !isOneOfCI(fl)
 }
 
-// uniqueTracker records values already seen by isUnique. Comparable
-// values go into a map; values whose dynamic type is not comparable
-// (slices, maps, structs containing them) cannot be map keys, so they
-// are kept in a list and compared with reflect.DeepEqual instead of
-// panicking with "hash of unhashable type" (see #1674). The check must
-// look at the value, not the type: reflect.Type.Comparable is true for
-// a struct or array with an interface field, but hashing such a value
-// still panics when the interface holds a slice or map, so
-// reflect.Value.Comparable decides instead.
-type uniqueTracker struct {
-	hashable   map[interface{}]struct{}
-	unhashable []interface{}
-}
-
-func newUniqueTracker() *uniqueTracker {
-	return &uniqueTracker{hashable: make(map[interface{}]struct{})}
-}
-
 // Comparable is not enough: an interface field can hold a slice/map,
 // and hashing that panics.
 func typeIsSafelyHashable(t reflect.Type) bool {
@@ -413,27 +395,29 @@ func typeIsSafelyHashable(t reflect.Type) bool {
 	}
 }
 
-type uniqueChecker struct {
-	seen    map[interface{}]struct{}
-	tracker *uniqueTracker
-}
+// newUniqueCheck returns a check func reporting whether a key was
+// already recorded; if not, it records it and reports false.
+func newUniqueCheck(elemType reflect.Type) func(interface{}) bool {
+	seen := make(map[interface{}]struct{})
+	var unhashable []interface{}
+	safelyHashable := typeIsSafelyHashable(elemType)
 
-func newUniqueChecker(elemType reflect.Type) *uniqueChecker {
-	if typeIsSafelyHashable(elemType) {
-		return &uniqueChecker{seen: make(map[interface{}]struct{})}
+	return func(key interface{}) bool {
+		if safelyHashable || key == nil || reflect.ValueOf(key).Comparable() {
+			if _, ok := seen[key]; ok {
+				return true
+			}
+			seen[key] = struct{}{}
+			return false
+		}
+		for _, prev := range unhashable {
+			if reflect.DeepEqual(prev, key) {
+				return true
+			}
+		}
+		unhashable = append(unhashable, key)
+		return false
 	}
-	return &uniqueChecker{tracker: newUniqueTracker()}
-}
-
-func (c *uniqueChecker) check(key interface{}) bool {
-	if c.tracker != nil {
-		return c.tracker.check(key)
-	}
-	if _, ok := c.seen[key]; ok {
-		return true
-	}
-	c.seen[key] = struct{}{}
-	return false
 }
 
 func derefType(t reflect.Type) reflect.Type {
@@ -455,25 +439,6 @@ func uniqueFieldType(elemType reflect.Type, param string) reflect.Type {
 	return derefType(sf.Type)
 }
 
-// check reports whether key was already recorded; if not, it records
-// it and reports false.
-func (t *uniqueTracker) check(key interface{}) bool {
-	if key == nil || reflect.ValueOf(key).Comparable() {
-		if _, ok := t.hashable[key]; ok {
-			return true
-		}
-		t.hashable[key] = struct{}{}
-		return false
-	}
-	for _, prev := range t.unhashable {
-		if reflect.DeepEqual(prev, key) {
-			return true
-		}
-	}
-	t.unhashable = append(t.unhashable, key)
-	return false
-}
-
 // isUnique is the validation function for validating if each array|slice|map value is unique
 func isUnique(fl FieldLevel) bool {
 	field := fl.Field()
@@ -484,11 +449,11 @@ func isUnique(fl FieldLevel) bool {
 
 	switch field.Kind() {
 	case reflect.Slice, reflect.Array:
-		var checker *uniqueChecker
+		var check func(interface{}) bool
 		if param == "" {
-			checker = newUniqueChecker(derefType(field.Type().Elem()))
+			check = newUniqueCheck(derefType(field.Type().Elem()))
 		} else {
-			checker = newUniqueChecker(uniqueFieldType(field.Type().Elem(), param))
+			check = newUniqueCheck(uniqueFieldType(field.Type().Elem(), param))
 		}
 
 		for i := 0; i < field.Len(); i++ {
@@ -508,7 +473,7 @@ func isUnique(fl FieldLevel) bool {
 					key = elem.Interface()
 				}
 
-				if checker.check(key) {
+				if check(key) {
 					return false
 				}
 				continue
@@ -518,7 +483,7 @@ func isUnique(fl FieldLevel) bool {
 
 			if elem.Kind() == reflect.Ptr {
 				if elem.IsNil() {
-					if checker.check(nilKey) {
+					if check(nilKey) {
 						return false
 					}
 					continue
@@ -547,7 +512,7 @@ func isUnique(fl FieldLevel) bool {
 				key = sf.Interface()
 			}
 
-			if checker.check(key) {
+			if check(key) {
 				return false
 			}
 		}
@@ -555,7 +520,7 @@ func isUnique(fl FieldLevel) bool {
 		return true
 
 	case reflect.Map:
-		checker := newUniqueChecker(derefType(field.Type().Elem()))
+		check := newUniqueCheck(derefType(field.Type().Elem()))
 
 		for _, k := range field.MapKeys() {
 			val := field.MapIndex(k)
@@ -572,7 +537,7 @@ func isUnique(fl FieldLevel) bool {
 				key = val.Interface()
 			}
 
-			if checker.check(key) {
+			if check(key) {
 				return false
 			}
 		}
