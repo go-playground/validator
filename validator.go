@@ -91,20 +91,16 @@ func (v *validate) traverseField(ctx context.Context, parent reflect.Value, curr
 	var typ reflect.Type
 	var kind reflect.Kind
 
-	if cf.hasTypeFacts {
-		// The field's static type is a plain value that cannot implement
-		// Valuer, so extractTypeInternal would return it untouched unless a
-		// custom type func is registered for the type.
-		kind = cf.typeKind
-		v.fldIsPointer = false
-
+	if !cf.plain {
+		current, kind, v.fldIsPointer = v.extractTypeInternal(current, false)
+	} else {
+		// only a custom type func, which may be registered after caching, can change the value
+		kind, v.fldIsPointer = current.Kind(), false
 		if v.v.hasCustomFuncs {
 			if fn, ok := v.v.customFuncs[current.Type()]; ok {
 				current, kind, v.fldIsPointer = v.extractTypeInternal(reflect.ValueOf(fn(current)), false)
 			}
 		}
-	} else {
-		current, kind, v.fldIsPointer = v.extractTypeInternal(current, false)
 	}
 
 	var isNestedStruct bool
@@ -132,7 +128,7 @@ func (v *validate) traverseField(ctx context.Context, parent reflect.Value, curr
 			if kind == reflect.Invalid {
 				v.str1 = appendAltName(ns, cf.altName)
 				if v.v.hasTagNameFunc {
-					v.str2 = nsString(structNs, cf.name)
+					v.str2 = string(append(structNs, cf.name...))
 				} else {
 					v.str2 = v.str1
 				}
@@ -154,7 +150,7 @@ func (v *validate) traverseField(ctx context.Context, parent reflect.Value, curr
 
 			v.str1 = appendAltName(ns, cf.altName)
 			if v.v.hasTagNameFunc {
-				v.str2 = nsString(structNs, cf.name)
+				v.str2 = string(append(structNs, cf.name...))
 			} else {
 				v.str2 = v.str1
 			}
@@ -431,7 +427,7 @@ OUTER:
 					v.str1 = appendAltName(ns, cf.altName)
 
 					if v.v.hasTagNameFunc {
-						v.str2 = nsString(structNs, cf.name)
+						v.str2 = string(append(structNs, cf.name...))
 					} else {
 						v.str2 = v.str1
 					}
@@ -490,7 +486,7 @@ OUTER:
 				v.str1 = appendAltName(ns, cf.altName)
 
 				if v.v.hasTagNameFunc {
-					v.str2 = nsString(structNs, cf.name)
+					v.str2 = string(append(structNs, cf.name...))
 				} else {
 					v.str2 = v.str1
 				}
@@ -535,25 +531,12 @@ func mapKeyString(key reflect.Value) string {
 	return fmt.Sprintf("%v", key)
 }
 
-// nsString appends name to ns using at most one allocation,
-// leaving the shared ns buffer untouched.
-func nsString(ns []byte, name string) string {
-	if len(ns) == 0 {
-		return name
-	}
-	n := len(ns) + len(name)
-	b := make([]byte, n)
-	copy(b, ns)
-	copy(b[len(ns):], name)
-	return unsafe.String(&b[0], n)
-}
-
 func appendAltName(ns []byte, altName string) string {
 	if len(altName) > 0 {
-		return nsString(ns, altName)
+		return string(append(ns, altName...))
 	}
 	if n := len(ns); n > 0 && ns[n-1] == '.' {
-		ns = ns[:n-1]
+		return string(ns[:n-1])
 	}
 	return string(ns)
 }

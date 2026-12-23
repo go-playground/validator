@@ -2051,29 +2051,14 @@ func isAlphaUnicode(fl FieldLevel) bool {
 	return alphaUnicodeRegex().MatchString(fl.Field().String())
 }
 
-// isBoolLiteral reports whether s is one of the string values accepted by
-// strconv.ParseBool, without allocating an error for invalid input.
-func isBoolLiteral(s string) bool {
-	switch s {
-	case "1", "t", "T", "true", "TRUE", "True",
-		"0", "f", "F", "false", "FALSE", "False":
-		return true
-	}
-	return false
-}
-
 // isBoolean is the validation function for validating if the current field's value is a valid boolean value or can be safely converted to a boolean value.
 func isBoolean(fl FieldLevel) bool {
-	field := fl.Field()
-	switch field.Kind() {
+	switch fl.Field().Kind() {
 	case reflect.Bool:
 		return true
-	case reflect.String:
-		return isBoolLiteral(field.String())
 	default:
-		// String() for other kinds returns "<type Value>", never a valid
-		// boolean literal; skip the conversion and the error allocation
-		return false
+		_, err := strconv.ParseBool(fl.Field().String())
+		return err == nil
 	}
 }
 
