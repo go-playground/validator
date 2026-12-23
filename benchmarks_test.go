@@ -1079,6 +1079,39 @@ type TestOneof struct {
 	Color string `validate:"oneof=red green"`
 }
 
+func BenchmarkUnique(b *testing.B) {
+	type item struct {
+		ID   int
+		Name string
+	}
+
+	validate := New()
+
+	benchmarks := []struct {
+		name  string
+		value interface{}
+		tag   string
+	}{
+		{"Ints", []int{1, 2, 3}, "unique"},
+		{"Structs", []item{{ID: 1}, {ID: 2}, {ID: 3}}, "unique"},
+		{"StructField", []item{{ID: 1}, {ID: 2}, {ID: 3}}, "unique=ID"},
+		{"Map", map[string]int{"a": 1, "b": 2, "c": 3}, "unique"},
+		{"Interfaces", []interface{}{1, 2, 3}, "unique"},
+		{"NestedSlices", [][]string{{"a"}, {"b"}, {"c"}}, "unique"},
+	}
+
+	for _, bm := range benchmarks {
+		b.Run(bm.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for n := 0; n < b.N; n++ {
+				if err := validate.Var(bm.value, bm.tag); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
 func BenchmarkOneof(b *testing.B) {
 	w := &TestOneof{Color: "green"}
 	val := New()
