@@ -1118,6 +1118,15 @@ The format of the string is checked to ensure it matches the standard Ethereum a
 
 	Usage: eth_addr
 
+# Nano Address
+
+This validates that a string value contains a valid Nano (XNO) address:
+"nano_" (or the legacy "xrb_") followed by 60 characters of Nano's base32
+alphabet, and performs checksum validation (BLAKE2b of the public key,
+https://docs.nano.org/integration-guides/the-basics/#account-public-address).
+
+	Usage: nano_addr
+
 # Contains
 
 This validates that a string value contains the substring value.
