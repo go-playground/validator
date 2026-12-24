@@ -16586,6 +16586,47 @@ func TestValidateFn(t *testing.T) {
 		Equal(t, fe.Tag(), "validateFn")
 	})
 
+	t.Run("using struct by value", func(t *testing.T) {
+		validate := New()
+
+		type TestByValue struct {
+			Inner NotRed `validate:"validateFn"`
+		}
+
+		// The struct is passed by value, so Inner is not addressable and
+		// the pointer-receiver Validate method must still be called.
+		errs := validate.Struct(TestByValue{Inner: NotRed{Color: "blue"}})
+		Equal(t, errs, nil)
+
+		errs = validate.Struct(TestByValue{Inner: NotRed{Color: "red"}})
+		NotEqual(t, errs, nil)
+
+		fe := errs.(ValidationErrors)[0]
+		Equal(t, fe.Field(), "Inner")
+		Equal(t, fe.Namespace(), "TestByValue.Inner")
+		Equal(t, fe.Tag(), "validateFn")
+	})
+
+	t.Run("using map values", func(t *testing.T) {
+		validate := New()
+
+		type TestMap struct {
+			Named map[string]NotRed `validate:"dive,validateFn"`
+		}
+
+		// Map values are not addressable, even when the struct is passed
+		// by pointer, so the pointer-receiver Validate method must
+		// still be called for each entry.
+		errs := validate.Struct(&TestMap{Named: map[string]NotRed{"accent": {Color: "blue"}}})
+		Equal(t, errs, nil)
+
+		errs = validate.Struct(&TestMap{Named: map[string]NotRed{"accent": {Color: "red"}}})
+		NotEqual(t, errs, nil)
+
+		fe := errs.(ValidationErrors)[0]
+		Equal(t, fe.Tag(), "validateFn")
+	})
+
 	t.Run("using struct with custom function", func(t *testing.T) {
 		validate := New()
 
