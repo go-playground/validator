@@ -15368,6 +15368,37 @@ func TestPostCodeByIso3166Alpha2(t *testing.T) {
 			{"0623", false},
 			{"0623A", false},
 		},
+		"MN": {
+			// five digits, e.g. 14200 for Ulaanbaatar
+			{"14200", true},
+			{"65030", true},
+			{"142000", false},
+			{"1420", false},
+		},
+		"NI": {
+			// five digits, e.g. 10000 for Managua
+			{"10000", true},
+			{"52000", true},
+			{"1100", false},
+			{"110011", false},
+			{"123-456-7", false},
+		},
+		"RS": {
+			// five digit postcodes and the six digit codes
+			{"11000", true},
+			{"21000", true},
+			{"106314", true},
+			{"1100", false},
+			{"1063145", false},
+		},
+		"BH": {
+			// block numbers, roughly 101 to 1216, three or four digits
+			{"101", true},
+			{"317", true},
+			{"1216", true},
+			{"99", false},
+			{"1316", false},
+		},
 		"LI": {
 			{"9485", true},
 			{"9497", true},
