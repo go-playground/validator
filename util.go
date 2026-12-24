@@ -340,3 +340,28 @@ func fieldMatchesRegexByStringerValOrString(regexFn func() *regexp.Regexp, fl Fi
 		}
 	}
 }
+
+// splitNamespace splits a namespace such as "Field[key].Name" on the namespace
+// separator, ignoring separators inside brackets so that a map key such as
+// "example.com" stays whole.
+func splitNamespace(namespace string) []string {
+	parts := make([]string, 0, strings.Count(namespace, namespaceSeparator)+1)
+	inBrackets := false
+	start := 0
+
+	for i := 0; i < len(namespace); i++ {
+		switch namespace[i] {
+		case leftBracket[0]:
+			inBrackets = true
+		case rightBracket[0]:
+			inBrackets = false
+		case namespaceSeparator[0]:
+			if !inBrackets {
+				parts = append(parts, namespace[start:i])
+				start = i + 1
+			}
+		}
+	}
+
+	return append(parts, namespace[start:])
+}
