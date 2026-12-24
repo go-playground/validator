@@ -270,7 +270,10 @@ func (v *Validate) parseFieldTagsRecursive(tag string, fieldName string, alias s
 				vals := strings.SplitN(orVals[j], tagKeySeparator, 2)
 				if noAlias {
 					alias = vals[0]
-					current.aliasTag = alias
+					// later alternatives get their own node, with their own name, below
+					if j == 0 {
+						current.aliasTag = alias
+					}
 				} else {
 					current.actualAliasTag = t
 				}
