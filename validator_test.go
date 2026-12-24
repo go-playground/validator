@@ -9576,6 +9576,37 @@ func TestOrTag(t *testing.T) {
 	NotEqual(t, fe, nil)
 }
 
+func TestOrTagNilReportsFirstAlternative(t *testing.T) {
+	validate := New()
+	validate.RegisterAlias("shade", "hexcolor|rgb")
+
+	type Test struct {
+		Pointer *string     `validate:"hexcolor|rgb|rgba"`
+		Any     interface{} `validate:"hexcolor|rgb|rgba"`
+		After   *string     `validate:"required|len=3,hexcolor|rgb"`
+		Alias   *string     `validate:"shade|rgba"`
+	}
+
+	errs := validate.Struct(Test{})
+	NotEqual(t, errs, nil)
+	AssertError(t, errs, "Test.Pointer", "Test.Pointer", "Pointer", "Pointer", "hexcolor")
+	AssertError(t, errs, "Test.Any", "Test.Any", "Any", "Any", "hexcolor")
+	AssertError(t, errs, "Test.After", "Test.After", "After", "After", "required")
+
+	fe := getError(errs, "Test.Pointer", "Test.Pointer")
+	Equal(t, fe.ActualTag(), "hexcolor")
+
+	// an alias keeps its own name
+	fe = getError(errs, "Test.Alias", "Test.Alias")
+	Equal(t, fe.Tag(), "shade")
+	Equal(t, fe.ActualTag(), "hexcolor")
+
+	// a non-nil value still reports the whole expression
+	bad := "nope"
+	errs = validate.Struct(Test{Pointer: &bad})
+	AssertError(t, errs, "Test.Pointer", "Test.Pointer", "Pointer", "Pointer", "hexcolor|rgb|rgba")
+}
+
 func TestCmyk(t *testing.T) {
 	validate := New()
 
