@@ -132,7 +132,17 @@ BEGIN:
 				ns = namespace[bracketIdx:]
 			}
 
-			val = current.FieldByName(fld)
+			field, ok := typ.FieldByName(fld)
+			if !ok {
+				return reflect.Value{}, reflect.Invalid, false, false
+			}
+
+			// A promoted field is unreachable if an embedded pointer on its path is nil.
+			var err error
+			val, err = current.FieldByIndexErr(field.Index)
+			if err != nil {
+				return reflect.Value{}, reflect.Invalid, false, false
+			}
 			namespace = ns
 			goto BEGIN
 		}
