@@ -258,15 +258,8 @@ OUTER:
 			v.cf = cf
 			v.ct = ct
 
-			switch field := v.Field(); field.Kind() {
-			case reflect.Slice, reflect.Map, reflect.Ptr, reflect.Interface, reflect.Chan, reflect.Func:
-				if field.IsNil() {
-					return
-				}
-			default:
-				if v.fldIsPointer && getValue(field) == nil {
-					return
-				}
+			if v.isNil() {
+				return
 			}
 
 			ct = ct.next
@@ -501,6 +494,57 @@ OUTER:
 			ct = ct.next
 		}
 	}
+}
+
+func (v *validate) isNil() bool {
+	switch field := v.Field(); field.Kind() {
+	case reflect.Slice, reflect.Map, reflect.Ptr, reflect.Interface, reflect.Chan, reflect.Func:
+		return field.IsNil()
+	default:
+		return v.fldIsPointer && getValue(field) == nil
+	}
+}
+
+// matchesAlias requires one match per block without reporting errors for
+// individual rules when another alternative may still succeed.
+func (ct *cTag) matchesAlias(ctx context.Context, fl FieldLevel) bool {
+	v := fl.(*validate)
+	for ; ct != nil; ct = ct.next {
+		v.ct = ct
+		switch ct.typeof {
+		case typeOmitEmpty:
+			if !hasValue(v) {
+				return true
+			}
+		case typeOmitZero:
+			if !hasNotZeroValue(v) {
+				return true
+			}
+		case typeOmitNil:
+			if v.isNil() {
+				return true
+			}
+		case typeDive, typeStructOnly, typeNoStructLevel:
+			// Keep nested errors and scratch space separate from the outer OR.
+			sub := v.v.pool.Get().(*validate)
+			sub.top = v.top
+			sub.isPartial = false
+			sub.traverseField(ctx, v.slflParent, v.flField, sub.ns[:0], sub.actualNs[:0], v.cf, ct)
+			ok := len(sub.errs) == 0
+			sub.errs = nil
+			v.v.pool.Put(sub)
+			return ok
+		default:
+			if ct.fn(ctx, v) {
+				for !ct.isBlockEnd {
+					ct = ct.next
+				}
+			} else if ct.isBlockEnd {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func appendAltName(ns []byte, altName string) string {

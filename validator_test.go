@@ -857,6 +857,65 @@ func TestAliasWithOrOperator(t *testing.T) {
 	})
 }
 
+func TestCommaAliasWithOrOperator(t *testing.T) {
+	validate := New()
+	validate.RegisterAlias("short", "min=3,max=5")
+	validate.RegisterAlias("contact", "required,email")
+	validate.RegisterAlias("code", "alpha|numeric,len=3")
+	validate.RegisterAlias("optional", "omitempty,min=2")
+	validate.RegisterAlias("skipnil", "omitnil,min=2")
+	validate.RegisterAlias("skipzero", "omitzero,min=2")
+	validate.RegisterAlias("codes", "min=1,dive,code")
+
+	for _, tag := range []string{"email|short", "short|email"} {
+		t.Run(tag, func(t *testing.T) {
+			Equal(t, validate.Var("abc", tag), nil)
+			Equal(t, validate.Var("abcde", tag), nil)
+			Equal(t, validate.Var("test@example.com", tag), nil)
+
+			for _, value := range []string{"ab", "abcdef"} {
+				err := validate.Var(value, tag)
+				NotEqual(t, err, nil)
+				fe := err.(ValidationErrors)[0]
+				Equal(t, fe.Tag(), tag)
+				Equal(t, fe.ActualTag(), tag)
+			}
+		})
+	}
+
+	t.Run("other alternative", func(t *testing.T) {
+		NotEqual(t, validate.Var("x", "e164|contact"), nil)
+		Equal(t, validate.Var("+1234567890", "e164|contact"), nil)
+		Equal(t, validate.Var("ab", "short|eq=ab"), nil)
+	})
+
+	t.Run("control tags", func(t *testing.T) {
+		empty := ""
+		Equal(t, validate.Var(empty, "email|optional"), nil)
+		NotEqual(t, validate.Var(&empty, "email|optional"), nil)
+		Equal(t, validate.Var([]string(nil), "len=1|skipnil"), nil)
+		NotEqual(t, validate.Var([]string{}, "len=1|skipnil"), nil)
+		Equal(t, validate.Var([]string{}, "len=1|skipzero"), nil)
+
+		Equal(t, validate.Var([]string{"abc", "123"}, "len=0|codes"), nil)
+		NotEqual(t, validate.Var([]string{"abc", "12"}, "len=0|codes"), nil)
+		Equal(t, validate.Var([]string{"12"}, "codes|len=1"), nil)
+	})
+
+	t.Run("nested OR and following rule", func(t *testing.T) {
+		type S struct {
+			Code string `validate:"eq=none|code,ne=abc"`
+		}
+		Equal(t, validate.Struct(S{"none"}), nil)
+		Equal(t, validate.Struct(S{"123"}), nil)
+		NotEqual(t, validate.Struct(S{"abcd"}), nil)
+		NotEqual(t, validate.Struct(S{"a1b"}), nil)
+		err := validate.Struct(S{"abc"})
+		NotEqual(t, err, nil)
+		AssertError(t, err, "S.Code", "S.Code", "Code", "Code", "ne")
+	})
+}
+
 func TestNilValidator(t *testing.T) {
 	type TestStruct struct {
 		Test string `validate:"required"`
