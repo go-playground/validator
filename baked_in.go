@@ -283,7 +283,7 @@ var (
 		// regular
 		`art-lojban|cel-gaulish|no-bok|no-nyn|zh-guoyu|zh-hakka|zh-min|zh-min-nan|zh-xiang|`,
 		// privateuse
-		`x-[a-z0-9]{1,8}`,
+		`x(?:-[a-z0-9]{1,8})+`,
 		`)$`,
 
 		`|`,
