@@ -17965,3 +17965,48 @@ func TestSelfReferentialValueTermination(t *testing.T) {
 	// A Valuer returning a value of its own type.
 	Equal(t, validate.Var(selfReferentialValuer{}, "required"), nil)
 }
+
+func TestBCP47StrictLanguageTagRejectsInvalidSubtags(t *testing.T) {
+	validate := New()
+
+	tests := []struct {
+		value  string
+		reason string
+	}{
+		{"zz-yue", "unknown base language before extlang"},
+		{"eng-yue", "base language before extlang not in shortest form"},
+		{"zh-aaa", "unregistered extlang"},
+		{"en-yue", "extlang with a prefix it is not registered for"},
+		{"eng", "base language not in shortest form"},
+		{"en-Abcd", "unknown script"},
+		{"en-999", "UN M.49 code not in the IANA registry"},
+		{"en-abcde", "unregistered variant"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.value, func(t *testing.T) {
+			errs := validate.Var(tt.value, "bcp47_strict_language_tag")
+			if errs == nil {
+				t.Fatalf("%q should be rejected: %s", tt.value, tt.reason)
+			}
+			AssertError(t, errs, "", "", "", "", "bcp47_strict_language_tag")
+		})
+	}
+
+	for _, value := range []string{"zh-yue", "en-US", "de-1901", "en-419"} {
+		t.Run(value, func(t *testing.T) {
+			if errs := validate.Var(value, "bcp47_strict_language_tag"); errs != nil {
+				t.Fatalf("%q should be valid, got: %v", value, errs)
+			}
+		})
+	}
+}
+
+func TestEqFloat32(t *testing.T) {
+	validate := New()
+
+	Equal(t, validate.Var(float32(1.5), "eq=1.5"), nil)
+
+	errs := validate.Var(float32(1.25), "eq=1.5")
+	AssertError(t, errs, "", "", "", "", "eq")
+}
