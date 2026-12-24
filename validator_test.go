@@ -17059,6 +17059,79 @@ func TestOmitZeroWithMaps(t *testing.T) {
 		Equal(t, err2, nil) // No error
 	})
 }
+func TestConditionalTagsWithNilInterface(t *testing.T) {
+	validate := New()
+
+	tests := []struct {
+		name  string
+		build func(token interface{}) interface{}
+		// whether validation fails for a nil and for a non-nil token
+		nilFails, setFails bool
+	}{
+		{
+			name: "required_if",
+			build: func(token interface{}) interface{} {
+				return struct {
+					Token interface{}
+					Field string `validate:"required_if=Token nil"`
+				}{Token: token}
+			},
+			nilFails: true,
+		},
+		{
+			name: "required_unless",
+			build: func(token interface{}) interface{} {
+				return struct {
+					Token interface{}
+					Field string `validate:"required_unless=Token nil"`
+				}{Token: token}
+			},
+			setFails: true,
+		},
+		{
+			name: "skip_unless",
+			build: func(token interface{}) interface{} {
+				return struct {
+					Token interface{}
+					Field string `validate:"skip_unless=Token nil"`
+				}{Token: token}
+			},
+			nilFails: true,
+		},
+		{
+			name: "excluded_if",
+			build: func(token interface{}) interface{} {
+				return struct {
+					Token interface{}
+					Field string `validate:"excluded_if=Token nil"`
+				}{Token: token, Field: "set"}
+			},
+			nilFails: true,
+		},
+		{
+			name: "excluded_unless",
+			build: func(token interface{}) interface{} {
+				return struct {
+					Token interface{}
+					Field string `validate:"excluded_unless=Token nil"`
+				}{Token: token, Field: "set"}
+			},
+			setFails: true,
+		},
+	}
+
+	var nilPtr *string
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			Equal(t, validate.Struct(tt.build(nil)) != nil, tt.nilFails)
+			// an interface holding a nil pointer already matched nil
+			Equal(t, validate.Struct(tt.build(nilPtr)) != nil, tt.nilFails)
+			Equal(t, validate.Struct(tt.build("abc")) != nil, tt.setFails)
+			Equal(t, validate.Struct(tt.build([]string{"a"})) != nil, tt.setFails)
+		})
+	}
+}
+
 func TestRequiredIfWithNilBytesSlice(t *testing.T) {
 	// Tests the behavior of required_if with nil byte slices
 	type TextOrBytes struct {
