@@ -422,6 +422,26 @@ func TestNameNamespace(t *testing.T) {
 	Equal(t, fe.StructNamespace(), "Namespace.Inner1.Inner2.String[1]")
 }
 
+func TestFieldErrorLongMapKey(t *testing.T) {
+	type Order struct {
+		Items map[string]string `json:"products" validate:"dive,required"`
+	}
+
+	validate := New()
+	validate.RegisterTagNameFunc(func(fld reflect.StructField) string {
+		return fld.Tag.Get("json")
+	})
+
+	// Items[key] is exactly 256 bytes, while products[key] is 259.
+	key := strings.Repeat("界", 83)
+	err := validate.Struct(Order{Items: map[string]string{key: ""}})
+	NotEqual(t, err, nil)
+
+	field := "products[" + key + "]"
+	structField := "Items[" + key + "]"
+	AssertError(t, err, "Order."+field, "Order."+structField, field, structField, "required")
+}
+
 func TestBlankTagNameFuncOmitsNamespace(t *testing.T) {
 	validate := New(WithTagNameFuncBlankOmit())
 	validate.RegisterTagNameFunc(func(fld reflect.StructField) string {
