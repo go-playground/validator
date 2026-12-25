@@ -9583,6 +9583,191 @@ func TestOrTag(t *testing.T) {
 	NotEqual(t, fe, nil)
 }
 
+func TestOrTagWithNilValidation(t *testing.T) {
+	type ctxKey struct{}
+	isPatch := func(ctx context.Context, _ FieldLevel) bool {
+		method, ok := ctx.Value(ctxKey{}).(string)
+		return ok && method == "patch"
+	}
+
+	patchCtx := context.WithValue(t.Context(), ctxKey{}, "patch")
+	postCtx := context.WithValue(t.Context(), ctxKey{}, "post")
+
+	t.Run("order symmetry on nil pointer and interface", func(t *testing.T) {
+		validate := New()
+		var calls int
+		err := validate.RegisterValidationCtx("is_patch", func(ctx context.Context, fl FieldLevel) bool {
+			calls++
+			return isPatch(ctx, fl)
+		}, true)
+		Equal(t, err, nil)
+
+		type DTO struct {
+			ReqFirst      *string `validate:"required|is_patch"`
+			PatchFirst    *string `validate:"is_patch|required"`
+			AnyReqFirst   any     `validate:"required|is_patch"`
+			AnyPatchFirst any     `validate:"is_patch|required"`
+		}
+
+		// Happy path: patch context makes is_patch return true regardless of OR order.
+		Equal(t, validate.StructCtx(patchCtx, DTO{}), nil)
+		Equal(t, calls, 4)
+
+		// Unhappy path: post context makes both alternatives fail with consistent full OR tags.
+		calls = 0
+		errs := validate.StructCtx(postCtx, DTO{})
+		NotEqual(t, errs, nil)
+		Equal(t, calls, 4)
+
+		AssertError(t, errs, "DTO.ReqFirst", "DTO.ReqFirst", "ReqFirst", "ReqFirst", "required|is_patch")
+		AssertError(t, errs, "DTO.PatchFirst", "DTO.PatchFirst", "PatchFirst", "PatchFirst", "is_patch|required")
+		AssertError(t, errs, "DTO.AnyReqFirst", "DTO.AnyReqFirst", "AnyReqFirst", "AnyReqFirst", "required|is_patch")
+		AssertError(t, errs, "DTO.AnyPatchFirst", "DTO.AnyPatchFirst", "AnyPatchFirst", "AnyPatchFirst", "is_patch|required")
+
+		fe := getError(errs, "DTO.ReqFirst", "DTO.ReqFirst")
+		Equal(t, fe.ActualTag(), "required|is_patch")
+
+		// Non-nil valid values pass even when is_patch is false.
+		val := "hello"
+		Equal(t, validate.StructCtx(postCtx, DTO{
+			ReqFirst:      &val,
+			PatchFirst:    &val,
+			AnyReqFirst:   val,
+			AnyPatchFirst: val,
+		}), nil)
+	})
+
+	t.Run("non-nil-checkable alternatives are not invoked on nil", func(t *testing.T) {
+		validate := New()
+		Equal(t, validate.RegisterValidationCtx("is_patch", isPatch, true), nil)
+
+		nonNilCalled := false
+		Equal(t, validate.RegisterValidation("non_nil_only", func(fl FieldLevel) bool {
+			nonNilCalled = true
+			return fl.Field().String() == "ok"
+		}), nil)
+
+		type DTO struct {
+			MinAfter      *string `validate:"is_patch|min=3"`
+			MinBefore     *string `validate:"min=3|is_patch"`
+			ContainsAfter *string `validate:"is_patch|contains=string"`
+			CustomAfter   *string `validate:"is_patch|non_nil_only"`
+			CustomBefore  *string `validate:"non_nil_only|is_patch"`
+			Middle        *string `validate:"min=3|is_patch|max=10"`
+		}
+
+		// Happy path: PATCH passes without invoking non-nil validators.
+		Equal(t, validate.StructCtx(patchCtx, DTO{}), nil)
+		Equal(t, nonNilCalled, false)
+
+		// Unhappy path: POST fails cleanly without panicking (min=3) or falsely matching "<*string Value>" (contains=string).
+		errs := validate.StructCtx(postCtx, DTO{})
+		NotEqual(t, errs, nil)
+		Equal(t, nonNilCalled, false)
+
+		AssertError(t, errs, "DTO.MinAfter", "DTO.MinAfter", "MinAfter", "MinAfter", "is_patch|min=3")
+		AssertError(t, errs, "DTO.MinBefore", "DTO.MinBefore", "MinBefore", "MinBefore", "min=3|is_patch")
+		AssertError(t, errs, "DTO.ContainsAfter", "DTO.ContainsAfter", "ContainsAfter", "ContainsAfter", "is_patch|contains=string")
+		AssertError(t, errs, "DTO.CustomAfter", "DTO.CustomAfter", "CustomAfter", "CustomAfter", "is_patch|non_nil_only")
+		AssertError(t, errs, "DTO.CustomBefore", "DTO.CustomBefore", "CustomBefore", "CustomBefore", "non_nil_only|is_patch")
+		AssertError(t, errs, "DTO.Middle", "DTO.Middle", "Middle", "Middle", "min=3|is_patch|max=10")
+
+		// Non-nil values still invoke non-nil validators normally.
+		okVal := "ok"
+		shortVal := "ab"
+		validVal := "string_val"
+		Equal(t, validate.StructCtx(postCtx, DTO{
+			MinAfter:      &validVal,
+			MinBefore:     &validVal,
+			ContainsAfter: &validVal,
+			CustomAfter:   &okVal,
+			CustomBefore:  &okVal,
+			Middle:        &validVal,
+		}), nil)
+		Equal(t, nonNilCalled, true)
+
+		errs = validate.StructCtx(postCtx, DTO{
+			MinAfter:      &shortVal,
+			MinBefore:     &shortVal,
+			ContainsAfter: &shortVal,
+			CustomAfter:   &shortVal,
+			CustomBefore:  &shortVal,
+			Middle:        &shortVal,
+		})
+		NotEqual(t, errs, nil)
+		AssertError(t, errs, "DTO.MinAfter", "DTO.MinAfter", "MinAfter", "MinAfter", "is_patch|min=3")
+		AssertError(t, errs, "DTO.MinBefore", "DTO.MinBefore", "MinBefore", "MinBefore", "min=3|is_patch")
+	})
+
+	t.Run("built-in nil-checkable tag in OR expression", func(t *testing.T) {
+		validate := New()
+
+		type DTO struct {
+			Mode      string
+			ReqSecond *string `validate:"min=3|required_if=Mode strict"`
+			ReqFirst  *string `validate:"required_if=Mode strict|min=3"`
+		}
+
+		// Relaxed mode: required_if evaluates true so nil passes regardless of order.
+		Equal(t, validate.Struct(DTO{Mode: "relaxed"}), nil)
+
+		// Strict mode: nil fails cleanly without panicking on min=3.
+		errs := validate.Struct(DTO{Mode: "strict"})
+		NotEqual(t, errs, nil)
+		AssertError(t, errs, "DTO.ReqSecond", "DTO.ReqSecond", "ReqSecond", "ReqSecond", "min=3|required_if=Mode strict")
+		AssertError(t, errs, "DTO.ReqFirst", "DTO.ReqFirst", "ReqFirst", "ReqFirst", "required_if=Mode strict|min=3")
+
+		// Non-nil valid value passes in strict mode.
+		valid := "abcd"
+		Equal(t, validate.Struct(DTO{Mode: "strict", ReqSecond: &valid, ReqFirst: &valid}), nil)
+	})
+
+	t.Run("chained tags and aliases with nil-checkable OR", func(t *testing.T) {
+		validate := New()
+		Equal(t, validate.RegisterValidationCtx("is_patch", isPatch, true), nil)
+		validate.RegisterAlias("patch_or_req", "required|is_patch")
+
+		type DTO struct {
+			Chained  *string `validate:"required|is_patch,omitnil,min=3"`
+			TwoOrs   *string `validate:"required|is_patch,email|is_patch"`
+			SecondOr *string `validate:"is_patch,min=3|max=5"`
+			Aliased  *string `validate:"patch_or_req"`
+			ColorOr  *string `validate:"iscolor|is_patch"`
+		}
+
+		// PATCH: Chained, TwoOrs, Aliased, ColorOr pass; SecondOr fails cleanly on min=3|max=5 without panic.
+		errs := validate.StructCtx(patchCtx, DTO{})
+		NotEqual(t, errs, nil)
+		Equal(t, len(errs.(ValidationErrors)), 1)
+		AssertError(t, errs, "DTO.SecondOr", "DTO.SecondOr", "SecondOr", "SecondOr", "min=3|max=5")
+
+		// POST: all fail cleanly.
+		errs = validate.StructCtx(postCtx, DTO{})
+		NotEqual(t, errs, nil)
+		AssertError(t, errs, "DTO.Chained", "DTO.Chained", "Chained", "Chained", "required|is_patch")
+		AssertError(t, errs, "DTO.TwoOrs", "DTO.TwoOrs", "TwoOrs", "TwoOrs", "required|is_patch")
+		AssertError(t, errs, "DTO.SecondOr", "DTO.SecondOr", "SecondOr", "SecondOr", "is_patch")
+		AssertError(t, errs, "DTO.Aliased", "DTO.Aliased", "Aliased", "Aliased", "patch_or_req")
+		fe := getError(errs, "DTO.Aliased", "DTO.Aliased")
+		Equal(t, fe.ActualTag(), "required|is_patch")
+
+		// Chained non-nil invalid value still triggers min=3 even on PATCH.
+		short := "ab"
+		valid := "abcd"
+		color := "#fff"
+		errs = validate.StructCtx(patchCtx, DTO{
+			Chained:  &short,
+			TwoOrs:   nil,
+			SecondOr: &valid,
+			Aliased:  nil,
+			ColorOr:  &color,
+		})
+		NotEqual(t, errs, nil)
+		Equal(t, len(errs.(ValidationErrors)), 1)
+		AssertError(t, errs, "DTO.Chained", "DTO.Chained", "Chained", "Chained", "min")
+	})
+}
+
 func TestCmyk(t *testing.T) {
 	validate := New()
 
