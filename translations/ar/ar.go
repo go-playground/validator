@@ -811,6 +811,26 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 			override:    false,
 		},
 		{
+			tag:         "alphaspace",
+			translation: "يمكن أن يحتوي {0} على أحرف أبجدية ومسافات فقط",
+			override:    false,
+		},
+		{
+			tag:         "alphanumspace",
+			translation: "يمكن أن يحتوي {0} على أحرف أبجدية رقمية ومسافات فقط",
+			override:    false,
+		},
+		{
+			tag:         "alphaunicode",
+			translation: "يمكن أن يحتوي {0} على أحرف أبجدية من يونيكود فقط",
+			override:    false,
+		},
+		{
+			tag:         "alphanumunicode",
+			translation: "يمكن أن يحتوي {0} على أحرف أبجدية رقمية من يونيكود فقط",
+			override:    false,
+		},
+		{
 			tag:         "numeric",
 			translation: "يجب أن يكون {0} قيمة رقمية صالحة",
 			override:    false,
@@ -946,6 +966,26 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 			},
 		},
 		{
+			tag:         "startswith",
+			translation: "يجب أن يبدأ {0} بـ '{1}'",
+			override:    false,
+		},
+		{
+			tag:         "endswith",
+			translation: "يجب أن ينتهي {0} بـ '{1}'",
+			override:    false,
+		},
+		{
+			tag:         "startsnotwith",
+			translation: "يجب ألا يبدأ {0} بـ '{1}'",
+			override:    false,
+		},
+		{
+			tag:         "endsnotwith",
+			translation: "يجب ألا ينتهي {0} بـ '{1}'",
+			override:    false,
+		},
+		{
 			tag:         "isbn",
 			translation: "يجب أن يكون {0} رقم ISBN صالح",
 			override:    false,
@@ -966,6 +1006,11 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 			override:    false,
 		},
 		{
+			tag:         "urn_rfc2141",
+			translation: "يجب أن يكون {0} URN صالحًا وفق RFC 2141",
+			override:    false,
+		},
+		{
 			tag:         "uuid",
 			translation: "يجب أن يكون {0} UUID صالح",
 			override:    false,
@@ -983,6 +1028,11 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 		{
 			tag:         "uuid5",
 			translation: "يجب أن يكون {0} UUID صالح من النسخة 5",
+			override:    false,
+		},
+		{
+			tag:         "uuid7",
+			translation: "يجب أن يكون {0} UUID صالح من النسخة 7",
 			override:    false,
 		},
 		{
@@ -1166,6 +1216,11 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 
 				return t
 			},
+		},
+		{
+			tag:         "timezone",
+			translation: "يجب أن يكون {0} منطقة زمنية صالحة",
+			override:    false,
 		},
 		{
 			tag:         "postcode_iso3166_alpha2",
@@ -1391,6 +1446,16 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 		{
 			tag:         "semver",
 			translation: "يجب أن يكون {0} إصدار دلالي صالح",
+			override:    false,
+		},
+		{
+			tag:         "bcp47_strict_language_tag",
+			translation: "يجب أن يكون {0} وسم لغة BCP 47 صالحًا",
+			override:    false,
+		},
+		{
+			tag:         "validateFn",
+			translation: "يجب أن يكون {0} كائنًا صالحًا",
 			override:    false,
 		},
 	}
