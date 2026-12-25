@@ -2506,6 +2506,13 @@ func isGte(fl FieldLevel) bool {
 	field := fl.Field()
 	param := fl.Param()
 
+	if field.Kind() == reflect.Pointer {
+		if field.IsNil() {
+			return false
+		}
+		field = field.Elem()
+	}
+
 	switch field.Kind() {
 	case reflect.String:
 		p := asInt(param)
@@ -2555,6 +2562,13 @@ func isGt(fl FieldLevel) bool {
 	field := fl.Field()
 	param := fl.Param()
 
+	if field.Kind() == reflect.Pointer {
+		if field.IsNil() {
+			return false
+		}
+		field = field.Elem()
+	}
+
 	switch field.Kind() {
 	case reflect.String:
 		p := asInt(param)
@@ -2600,6 +2614,13 @@ func isGt(fl FieldLevel) bool {
 func hasLengthOf(fl FieldLevel) bool {
 	field := fl.Field()
 	param := fl.Param()
+
+	if field.Kind() == reflect.Pointer {
+		if field.IsNil() {
+			return false
+		}
+		field = field.Elem()
+	}
 
 	switch field.Kind() {
 	case reflect.String:
@@ -2734,6 +2755,13 @@ func isLte(fl FieldLevel) bool {
 	field := fl.Field()
 	param := fl.Param()
 
+	if field.Kind() == reflect.Pointer {
+		if field.IsNil() {
+			return false
+		}
+		field = field.Elem()
+	}
+
 	switch field.Kind() {
 	case reflect.String:
 		p := asInt(param)
@@ -2782,6 +2810,13 @@ func isLte(fl FieldLevel) bool {
 func isLt(fl FieldLevel) bool {
 	field := fl.Field()
 	param := fl.Param()
+
+	if field.Kind() == reflect.Pointer {
+		if field.IsNil() {
+			return false
+		}
+		field = field.Elem()
+	}
 
 	switch field.Kind() {
 	case reflect.String:
