@@ -1326,17 +1326,28 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 			override:    false,
 		},
 		{
-			tag:         "oneof",
-			translation: "{0}必須是[{1}]中的一個",
-			override:    false,
-			customTransFunc: func(ut ut.Translator, fe validator.FieldError) string {
-				s, err := ut.T(fe.Tag(), fe.Field(), fe.Param())
-				if err != nil {
-					log.Printf("警告: 翻譯欄位錯誤: %#v", fe)
-					return fe.(error).Error()
-				}
-				return s
-			},
+			tag:             "oneof",
+			translation:     "{0}必須是[{1}]中的一個",
+			override:        false,
+			customTransFunc: translateWithParam,
+		},
+		{
+			tag:             "oneofci",
+			translation:     "{0}必須是[{1}]中的一個（不分大小寫）",
+			override:        false,
+			customTransFunc: translateWithParam,
+		},
+		{
+			tag:             "noneof",
+			translation:     "{0}不能是[{1}]中的任何一個",
+			override:        false,
+			customTransFunc: translateWithParam,
+		},
+		{
+			tag:             "noneofci",
+			translation:     "{0}不能是[{1}]中的任何一個（不分大小寫）",
+			override:        false,
+			customTransFunc: translateWithParam,
 		},
 		{
 			tag:         "datetime",
@@ -1396,6 +1407,15 @@ func registrationFunc(tag string, translation string, override bool) validator.R
 
 		return
 	}
+}
+
+func translateWithParam(ut ut.Translator, fe validator.FieldError) string {
+	s, err := ut.T(fe.Tag(), fe.Field(), fe.Param())
+	if err != nil {
+		log.Printf("警告: 翻譯欄位錯誤: %#v", fe)
+		return fe.(error).Error()
+	}
+	return s
 }
 
 func translateFunc(ut ut.Translator, fe validator.FieldError) string {

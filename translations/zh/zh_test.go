@@ -171,6 +171,10 @@ func TestTranslations(t *testing.T) {
 		StrPtrGte             *string   `validate:"gte=10"`
 		OneOfString           string    `validate:"oneof=red green"`
 		OneOfInt              int       `validate:"oneof=5 63"`
+		OneOfCI               string    `validate:"oneofci=red green"`
+		NoneOfString          string    `validate:"noneof='dark blue' green"`
+		NoneOfInt             int       `validate:"noneof=0 5"`
+		NoneOfCI              string    `validate:"noneofci=red green"`
 		JsonString            string    `validate:"json"`
 		LowercaseString       string    `validate:"lowercase"`
 		UppercaseString       string    `validate:"uppercase"`
@@ -245,6 +249,9 @@ func TestTranslations(t *testing.T) {
 	s := "toolong"
 	test.StrPtrMaxLen = &s
 	test.StrPtrLen = &s
+
+	test.NoneOfString = "dark blue"
+	test.NoneOfCI = "RED"
 
 	test.JsonString = "{\"foo\":\"bar\",}"
 
@@ -764,6 +771,22 @@ func TestTranslations(t *testing.T) {
 		{
 			ns:       "Test.OneOfInt",
 			expected: "OneOfInt必须是[5 63]中的一个",
+		},
+		{
+			ns:       "Test.OneOfCI",
+			expected: "OneOfCI必须是[red green]中的一个（不区分大小写）",
+		},
+		{
+			ns:       "Test.NoneOfString",
+			expected: "NoneOfString不能是['dark blue' green]中的任何一个",
+		},
+		{
+			ns:       "Test.NoneOfInt",
+			expected: "NoneOfInt不能是[0 5]中的任何一个",
+		},
+		{
+			ns:       "Test.NoneOfCI",
+			expected: "NoneOfCI不能是[red green]中的任何一个（不区分大小写）",
 		},
 		{
 			ns:       "Test.JsonString",
