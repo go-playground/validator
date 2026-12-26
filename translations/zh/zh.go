@@ -138,6 +138,9 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 
 				f64, err := strconv.ParseFloat(fe.Param(), 64)
 				if err != nil {
+					if fe.Type() == reflect.TypeOf(time.Duration(0)) {
+						t, err = ut.T("len-number", fe.Field(), fe.Param())
+					}
 					goto END
 				}
 
@@ -226,6 +229,9 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 
 				f64, err := strconv.ParseFloat(fe.Param(), 64)
 				if err != nil {
+					if fe.Type() == reflect.TypeOf(time.Duration(0)) {
+						t, err = ut.T("min-number", fe.Field(), fe.Param())
+					}
 					goto END
 				}
 
@@ -314,6 +320,9 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 
 				f64, err := strconv.ParseFloat(fe.Param(), 64)
 				if err != nil {
+					if fe.Type() == reflect.TypeOf(time.Duration(0)) {
+						t, err = ut.T("max-number", fe.Field(), fe.Param())
+					}
 					goto END
 				}
 
@@ -486,6 +495,9 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 				default:
 					err = fn()
 					if err != nil {
+						if fe.Type() == reflect.TypeOf(time.Duration(0)) {
+							t, err = ut.T("lt-number", fe.Field(), fe.Param())
+						}
 						goto END
 					}
 
@@ -602,6 +614,9 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 				default:
 					err = fn()
 					if err != nil {
+						if fe.Type() == reflect.TypeOf(time.Duration(0)) {
+							t, err = ut.T("lte-number", fe.Field(), fe.Param())
+						}
 						goto END
 					}
 
@@ -718,6 +733,9 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 				default:
 					err = fn()
 					if err != nil {
+						if fe.Type() == reflect.TypeOf(time.Duration(0)) {
+							t, err = ut.T("gt-number", fe.Field(), fe.Param())
+						}
 						goto END
 					}
 
@@ -834,6 +852,9 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 				default:
 					err = fn()
 					if err != nil {
+						if fe.Type() == reflect.TypeOf(time.Duration(0)) {
+							t, err = ut.T("gte-number", fe.Field(), fe.Param())
+						}
 						goto END
 					}
 

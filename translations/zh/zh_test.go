@@ -809,3 +809,30 @@ func TestTranslations(t *testing.T) {
 		Equal(t, tt.expected, fe.Translate(trans))
 	}
 }
+
+func TestDurationBounds(t *testing.T) {
+	locale := zhongwen.New()
+	trans, _ := ut.New(locale, locale).GetTranslator(locale.Locale())
+	v := validator.New()
+	Equal(t, RegisterDefaultTranslations(v, trans), nil)
+
+	type Request struct {
+		Timeout time.Duration  `validate:"min=1s"`
+		Delay   *time.Duration `validate:"max=500ms"`
+		Exact   time.Duration  `validate:"len=2s"`
+		Below   time.Duration  `validate:"lt=1s"`
+		AtMost  time.Duration  `validate:"lte=500ms"`
+		Above   time.Duration  `validate:"gt=1s"`
+		AtLeast time.Duration  `validate:"gte=2s"`
+	}
+	delay := time.Second
+	err := v.Struct(Request{Delay: &delay, Below: time.Second, AtMost: time.Second})
+	msg := err.(validator.ValidationErrors).Translate(trans)
+	Equal(t, msg["Request.Timeout"], "Timeout最小只能为1s")
+	Equal(t, msg["Request.Delay"], "Delay必须小于或等于500ms")
+	Equal(t, msg["Request.Exact"], "Exact必须等于2s")
+	Equal(t, msg["Request.Below"], "Below必须小于1s")
+	Equal(t, msg["Request.AtMost"], "AtMost必须小于或等于500ms")
+	Equal(t, msg["Request.Above"], "Above必须大于1s")
+	Equal(t, msg["Request.AtLeast"], "AtLeast必须大于或等于2s")
+}
