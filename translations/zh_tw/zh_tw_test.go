@@ -16,6 +16,7 @@ func TestTranslations(t *testing.T) {
 	trans, _ := uni.GetTranslator("zh")
 
 	validate := validator.New()
+	validate.RegisterAlias("palette", "oneofci=red green")
 
 	err := RegisterDefaultTranslations(validate, trans)
 	Equal(t, err, nil)
@@ -165,6 +166,7 @@ func TestTranslations(t *testing.T) {
 		OneOfString        string    `validate:"oneof=red green"`
 		OneOfInt           int       `validate:"oneof=5 63"`
 		OneOfCI            string    `validate:"oneofci=red green"`
+		Color              string    `validate:"palette"`
 		NoneOfString       string    `validate:"noneof='dark blue' green"`
 		NoneOfInt          int       `validate:"noneof=0 5"`
 		NoneOfCI           string    `validate:"noneofci=red green"`
@@ -725,6 +727,10 @@ func TestTranslations(t *testing.T) {
 		{
 			ns:       "Test.OneOfCI",
 			expected: "OneOfCI必須是[red green]中的一個（不分大小寫）",
+		},
+		{
+			ns:       "Test.Color",
+			expected: "Color必須是[red green]中的一個（不分大小寫）",
 		},
 		{
 			ns:       "Test.NoneOfString",

@@ -1409,8 +1409,11 @@ func registrationFunc(tag string, translation string, override bool) validator.R
 	}
 }
 
-func translateWithParam(ut ut.Translator, fe validator.FieldError) string {
-	s, err := ut.T(fe.Tag(), fe.Field(), fe.Param())
+func translateWithParam(trans ut.Translator, fe validator.FieldError) string {
+	s, err := trans.T(fe.Tag(), fe.Field(), fe.Param())
+	if err == ut.ErrUnknownTranslation && fe.Tag() != fe.ActualTag() {
+		s, err = trans.T(fe.ActualTag(), fe.Field(), fe.Param())
+	}
 	if err != nil {
 		log.Printf("警告: 翻譯欄位錯誤: %#v", fe)
 		return fe.(error).Error()
