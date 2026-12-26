@@ -51,6 +51,7 @@ const (
 	tiger160RegexString              = "^[0-9a-f]{40}$"
 	tiger192RegexString              = "^[0-9a-f]{48}$"
 	aSCIIRegexString                 = "^[\x00-\x7F]*$"
+	posixUserRegexString             = "^[a-zA-Z0-9._][a-zA-Z0-9._-]*$"
 	printableASCIIRegexString        = "^[\x20-\x7E]*$"
 	multibyteRegexString             = "[^\x00-\x7F]"
 	dataURIRegexString               = `^data:((?:\w+\/(?:([^;]|;[^;]).)+)?)`
@@ -142,6 +143,7 @@ var (
 	tiger160Regex              = lazyRegexCompile(tiger160RegexString)
 	tiger192Regex              = lazyRegexCompile(tiger192RegexString)
 	aSCIIRegex                 = lazyRegexCompile(aSCIIRegexString)
+	posixUserRegex             = lazyRegexCompile(posixUserRegexString)
 	printableASCIIRegex        = lazyRegexCompile(printableASCIIRegexString)
 	multibyteRegex             = lazyRegexCompile(multibyteRegexString)
 	dataURIRegex               = lazyRegexCompile(dataURIRegexString)

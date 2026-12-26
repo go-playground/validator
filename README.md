@@ -158,6 +158,7 @@ validate := validator.New(validator.WithRequiredStructEnabled())
 | multibyte | Multi-Byte Characters |
 | number | Number |
 | numeric | Numeric |
+| posixuser | Portable POSIX User Name |
 | printascii | Printable ASCII |
 | startsnotwith | Starts Not With |
 | startswith | Starts With |
