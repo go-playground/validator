@@ -14988,6 +14988,8 @@ func TestBicIso2014FormatValidation(t *testing.T) {
 		{"SBICKENXX", "bic_iso_9362_2014", false},
 		{"SBICKENXX9", "bic_iso_9362_2014", false},
 		{"SBICKEN13458", "bic_iso_9362_2014", false},
+		{"DEUTQQFF", "bic_iso_9362_2014", false}, // QQ is not a country code
+		{"deutdeff", "bic_iso_9362_2014", true},
 		{"SBICKEN", "bic_iso_9362_2014", false},
 	}
 
@@ -15062,6 +15064,10 @@ func TestBicIso2022FormatValidation(t *testing.T) {
 		{"ABCD12FF", "bic", false},     // digits in 2!a country (invalid)
 		{"ABCDDE1-", "bic", false},     // hyphen in location
 		{"ABCDDE1_", "bic", false},     // underscore in location
+		{"DEUTQQFF", "bic", false},     // QQ is not an ISO 3166-1 country code
+		{"BNPAFHPPXXX", "bic", false},  // nor is FH
+		{"DABAUKKK", "bic", false},     // UK is not the code of the United Kingdom (GB is)
+		{"BKKSXKPR", "bic", true},      // XK (Kosovo) is used in BICs
 		{"ABCDDE١٢", "bic", false},     // non-ASCII digits in location
 	}
 
