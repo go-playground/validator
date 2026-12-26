@@ -436,11 +436,8 @@ func derefType(t reflect.Type) reflect.Type {
 	return t
 }
 
-func uniqueKeyInfo(elemType reflect.Type, param string) (reflect.Type, []int) {
+func uniqueFieldInfo(elemType reflect.Type, param string) (reflect.Type, []int) {
 	elemType = derefType(elemType)
-	if param == "" {
-		return elemType, nil
-	}
 	if elemType.Kind() != reflect.Struct {
 		return nil, nil
 	}
@@ -462,8 +459,15 @@ func isUnique(fl FieldLevel) bool {
 
 	switch field.Kind() {
 	case reflect.Slice, reflect.Array:
-		keyType, fieldIndex := uniqueKeyInfo(field.Type().Elem(), param)
-		tracker := newUniqueTracker(keyType)
+		var tracker uniqueTracker
+		var fieldIndex []int
+		if param == "" {
+			tracker = newUniqueTracker(derefType(field.Type().Elem()))
+		} else {
+			var keyType reflect.Type
+			keyType, fieldIndex = uniqueFieldInfo(field.Type().Elem(), param)
+			tracker = newUniqueTracker(keyType)
+		}
 
 		for i := 0; i < field.Len(); i++ {
 			elem := field.Index(i)
@@ -508,13 +512,17 @@ func isUnique(fl FieldLevel) bool {
 				panic(fmt.Sprintf("Bad field name %s", param))
 			}
 
-			// A nil embedded pointer makes a promoted field unavailable.
 			sf, err := elem.FieldByIndexErr(fieldIndex)
 			var key interface{}
-			if err != nil || (sf.Kind() == reflect.Ptr && sf.IsNil()) {
+			if err != nil {
+				// The promoted field is behind a nil embedded pointer.
 				key = nilKey
 			} else if sf.Kind() == reflect.Ptr {
-				key = sf.Elem().Interface()
+				if sf.IsNil() {
+					key = nilKey
+				} else {
+					key = sf.Elem().Interface()
+				}
 			} else {
 				key = sf.Interface()
 			}
