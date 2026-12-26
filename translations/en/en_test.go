@@ -895,3 +895,30 @@ func TestTranslations(t *testing.T) {
 		Equal(t, tt.expected, fe.Translate(trans))
 	}
 }
+
+func TestScientificNotationTranslations(t *testing.T) {
+	eng := english.New()
+	trans, _ := ut.New(eng, eng).GetTranslator("en")
+	validate := validator.New()
+	Equal(t, RegisterDefaultTranslations(validate, trans), nil)
+
+	err := validate.Struct(struct {
+		Min float64 `validate:"min=1e-3"`
+		Max float32 `validate:"max=-1E-3"`
+		Len float64 `validate:"len=2.5e-8"`
+		Lt  float64 `validate:"lt=-1e-6"`
+		Lte float64 `validate:"lte=-5E-4"`
+		Gt  float64 `validate:"gt=1e-4"`
+		Gte float64 `validate:"gte=1.2E-7"`
+	}{})
+	errs, ok := err.(validator.ValidationErrors)
+	Equal(t, ok, true)
+	messages := errs.Translate(trans)
+	Equal(t, "Min must be 1e-3 or greater", messages["Min"])
+	Equal(t, "Max must be -1E-3 or less", messages["Max"])
+	Equal(t, "Len must be equal to 2.5e-8", messages["Len"])
+	Equal(t, "Lt must be less than -1e-6", messages["Lt"])
+	Equal(t, "Lte must be -5E-4 or less", messages["Lte"])
+	Equal(t, "Gt must be greater than 1e-4", messages["Gt"])
+	Equal(t, "Gte must be 1.2E-7 or greater", messages["Gte"])
+}
