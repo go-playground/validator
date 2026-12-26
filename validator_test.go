@@ -17965,3 +17965,48 @@ func TestSelfReferentialValueTermination(t *testing.T) {
 	// A Valuer returning a value of its own type.
 	Equal(t, validate.Var(selfReferentialValuer{}, "required"), nil)
 }
+
+func TestCrossFieldLengthComparison(t *testing.T) {
+	validate := New()
+
+	values := []struct {
+		name  string
+		short interface{}
+		long  interface{}
+	}{
+		{name: "slice", short: []int{1}, long: []int{1, 2}},
+		{name: "array", short: [1]int{1}, long: [2]int{1, 2}},
+		{name: "map", short: map[string]int{"a": 1}, long: map[string]int{"a": 1, "b": 2}},
+	}
+
+	tags := []struct {
+		tag     string
+		shorter bool // short compared to long
+		equal   bool // short compared to short
+		longer  bool // long compared to short
+	}{
+		{tag: "gtfield", shorter: false, equal: false, longer: true},
+		{tag: "gtefield", shorter: false, equal: true, longer: true},
+		{tag: "ltfield", shorter: true, equal: false, longer: false},
+		{tag: "ltefield", shorter: true, equal: true, longer: false},
+	}
+
+	for _, v := range values {
+		for _, tc := range tags {
+			t.Run(v.name+" "+tc.tag, func(t *testing.T) {
+				Equal(t, validate.VarWithValue(v.short, v.long, tc.tag) == nil, tc.shorter)
+				Equal(t, validate.VarWithValue(v.short, v.short, tc.tag) == nil, tc.equal)
+				Equal(t, validate.VarWithValue(v.long, v.short, tc.tag) == nil, tc.longer)
+			})
+		}
+	}
+
+	type Test struct {
+		Min []string
+		Max []string `validate:"gtefield=Min"`
+	}
+
+	errs := validate.Struct(Test{Min: []string{"a", "b"}, Max: []string{"c"}})
+	NotEqual(t, errs, nil)
+	AssertError(t, errs, "Test.Max", "Test.Max", "Max", "Max", "gtefield")
+}
