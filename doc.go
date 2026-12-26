@@ -1241,6 +1241,15 @@ NOTE: if the string is blank, this validates as true.
 
 	Usage: ascii
 
+# Portable POSIX User Name
+
+This validates a non-empty user name using the POSIX portable filename
+character set (ASCII letters, digits, period, underscore and hyphen).
+It follows the recommendation to reject a leading hyphen. Use max to
+enforce a system-specific length limit.
+
+	Usage: posixuser
+
 # Printable ASCII
 
 This validates that a string value contains only printable ASCII characters.

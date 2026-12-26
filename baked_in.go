@@ -192,6 +192,7 @@ var (
 		"tiger160":                      isTIGER160,
 		"tiger192":                      isTIGER192,
 		"ascii":                         isASCII,
+		"posixuser":                     isPOSIXUser,
 		"printascii":                    isPrintableASCII,
 		"multibyte":                     hasMultiByteCharacter,
 		"datauri":                       isDataURI,
@@ -710,6 +711,12 @@ func hasMultiByteCharacter(fl FieldLevel) bool {
 	}
 
 	return multibyteRegex().MatchString(field.String())
+}
+
+// isPOSIXUser checks the portable POSIX user name syntax.
+func isPOSIXUser(fl FieldLevel) bool {
+	field := fl.Field()
+	return field.Kind() == reflect.String && posixUserRegex().MatchString(field.String())
 }
 
 // isPrintableASCII is the validation function for validating if the field's value is a valid printable ASCII character.
