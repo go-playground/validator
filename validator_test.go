@@ -17577,6 +17577,24 @@ func TestBCP47StrictMultipleExtensions(t *testing.T) {
 	}
 }
 
+func TestConditionalDurationField(t *testing.T) {
+	type Test struct {
+		Timeout  time.Duration
+		Note     string `validate:"required_if=Timeout 1.5s"`
+		Override string `validate:"excluded_if=Timeout 1500000000"`
+	}
+
+	validate := New()
+	const timeout = 1500 * time.Millisecond
+
+	errs := validate.Struct(Test{Timeout: timeout, Override: "manual"})
+	AssertError(t, errs, "Test.Note", "Test.Note", "Note", "Note", "required_if")
+	AssertError(t, errs, "Test.Override", "Test.Override", "Override", "Override", "excluded_if")
+
+	Equal(t, validate.Struct(Test{Timeout: timeout, Note: "slow"}), nil)
+	Equal(t, validate.Struct(Test{Timeout: time.Second, Override: "manual"}), nil)
+}
+
 func TestRequiredIfFloat64FieldValidation(t *testing.T) {
 	type Test struct {
 		Price float64
