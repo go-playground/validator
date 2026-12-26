@@ -532,8 +532,8 @@ func isUnique(fl FieldLevel) bool {
 	case reflect.Map:
 		tracker := newUniqueTracker(derefType(field.Type().Elem()))
 
-		for _, k := range field.MapKeys() {
-			val := field.MapIndex(k)
+		for iter := field.MapRange(); iter.Next(); {
+			val := iter.Value()
 
 			var key interface{}
 
