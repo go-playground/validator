@@ -713,7 +713,8 @@ relative to the top level struct.
 
 # Field Greater Than Another Field
 
-Only valid for Numbers, time.Duration and time.Time types, this will validate
+Only valid for Numbers, time.Duration, time.Time, slice, array and map types.
+For slices, arrays, and maps, compares the number of items. This will validate
 the field value against another fields value either within a struct or passed in
 field. usage examples are for validation of a Start and End date:
 
@@ -736,7 +737,8 @@ relative to the top level struct.
 
 # Field Greater Than or Equal To Another Field
 
-Only valid for Numbers, time.Duration and time.Time types, this will validate
+Only valid for Numbers, time.Duration, time.Time, slice, array and map types.
+For slices, arrays, and maps, compares the number of items. This will validate
 the field value against another fields value either within a struct or passed in
 field. usage examples are for validation of a Start and End date:
 
@@ -759,7 +761,8 @@ to the top level struct.
 
 # Less Than Another Field
 
-Only valid for Numbers, time.Duration and time.Time types, this will validate
+Only valid for Numbers, time.Duration, time.Time, slice, array and map types.
+For slices, arrays, and maps, compares the number of items. This will validate
 the field value against another fields value either within a struct or passed in
 field. usage examples are for validation of a Start and End date:
 
@@ -782,7 +785,8 @@ to the top level struct.
 
 # Less Than or Equal To Another Field
 
-Only valid for Numbers, time.Duration and time.Time types, this will validate
+Only valid for Numbers, time.Duration, time.Time, slice, array and map types.
+For slices, arrays, and maps, compares the number of items. This will validate
 the field value against another fields value either within a struct or passed in
 field. usage examples are for validation of a Start and End date:
 
