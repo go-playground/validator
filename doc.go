@@ -542,6 +542,22 @@ given in the parameter.
 
 	Usage: ne=1h30m
 
+# Go Reflection Kind
+
+The kind tag compares the field's reflection kind with the case-sensitive name
+returned by [reflect.Kind.String], such as bool, string, int64, float64, map,
+or slice. The comparison uses the value after standard pointer and interface
+unwrapping and custom type extraction. Named types match by their underlying
+kind. Nil pointers and nil interface values fail the check, while typed nil maps
+and slices still have their respective kinds.
+
+When encoding/json unmarshals into a map[string]any, JSON numbers normally
+decode as float64 and JSON booleans decode as bool. In ValidateMap, these rules
+reject strings such as "1680699651" and "true" for those fields.
+
+	Usage: kind=float64
+	       kind=bool
+
 # One Of
 
 For strings, ints, and uints, oneof will ensure that the value
