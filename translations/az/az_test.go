@@ -5,6 +5,7 @@ import (
 	"time"
 
 	. "github.com/go-playground/assert/v2"
+	"github.com/go-playground/locales"
 	azerbaijani "github.com/go-playground/locales/az"
 	ut "github.com/go-playground/universal-translator"
 	"github.com/go-playground/validator/v10"
@@ -893,5 +894,55 @@ func TestTranslations(t *testing.T) {
 
 		NotEqual(t, fe, nil)
 		Equal(t, tt.expected, fe.Translate(trans))
+	}
+}
+
+func TestDefaultTranslationsPreserveCustomMessages(t *testing.T) {
+	keys := []string{"required", "lt-datetime", "lte-datetime", "gt-datetime", "gte-datetime"}
+	for _, tag := range []string{"len", "min", "max", "lt", "lte", "gt", "gte"} {
+		keys = append(keys, tag+"-string", tag+"-number", tag+"-items")
+		testCardinalConflicts(t, tag+"-items-item")
+		testCardinalConflicts(t, tag+"-string-character")
+	}
+
+	for _, key := range keys {
+		t.Run(key, func(t *testing.T) {
+			locale := azerbaijani.New()
+			trans, _ := ut.New(locale, locale).GetTranslator("az")
+			const custom = "Xüsusi mesaj"
+			Equal(t, trans.Add(key, custom, false), nil)
+			checkTranslationConflict(t, trans)
+			message, err := trans.T(key)
+			Equal(t, err, nil)
+			Equal(t, message, custom)
+		})
+	}
+}
+
+func testCardinalConflicts(t *testing.T, key string) {
+	for _, tc := range []struct {
+		rule  locales.PluralRule
+		count float64
+	}{
+		{locales.PluralRuleOne, 1},
+		{locales.PluralRuleOther, 2},
+	} {
+		t.Run(key+"/"+tc.rule.String(), func(t *testing.T) {
+			locale := azerbaijani.New()
+			trans, _ := ut.New(locale, locale).GetTranslator("az")
+			Equal(t, trans.AddCardinal(key, "{0} vahid", tc.rule, false), nil)
+			checkTranslationConflict(t, trans)
+			message, err := trans.C(key, tc.count, 0, "X")
+			Equal(t, err, nil)
+			Equal(t, message, "X vahid")
+		})
+	}
+}
+
+func checkTranslationConflict(t *testing.T, trans ut.Translator) {
+	t.Helper()
+	err := RegisterDefaultTranslations(validator.New(), trans)
+	if _, ok := err.(*ut.ErrConflictingTranslation); !ok {
+		t.Fatalf("expected translation conflict, got %v", err)
 	}
 }
