@@ -886,6 +886,43 @@ func TestNilValidator(t *testing.T) {
 	PanicMatches(t, func() { _ = val.StructPartial(ts, "Test") }, "runtime error: invalid memory address or nil pointer dereference")
 }
 
+type partialDottedServer struct {
+	Name string `validate:"required"`
+	Port int    `validate:"required"`
+}
+
+type partialDottedContainer struct {
+	Servers map[string]partialDottedServer `validate:"dive"`
+}
+
+type partialNestedInner struct {
+	Name string `validate:"required"`
+}
+
+type partialNestedContainer struct {
+	Inner partialNestedInner
+	List  []partialNestedInner
+}
+
+func TestStructPartialDottedMapKey(t *testing.T) {
+	validate := New()
+	c := partialDottedContainer{Servers: map[string]partialDottedServer{
+		"db.example.com": {Name: ""},
+	}}
+
+	// A map key containing dots must stay in one piece instead of splitting the path.
+	err := validate.StructPartial(c, "Servers[db.example.com].Name")
+	AssertError(t, err, "partialDottedContainer.Servers[db.example.com].Name", "partialDottedContainer.Servers[db.example.com].Name", "Name", "Name", "required")
+}
+
+func TestStructPartialUnbalancedBracketDoesNotPanic(t *testing.T) {
+	validate := New()
+	c := partialNestedContainer{Inner: partialNestedInner{Name: ""}}
+
+	// A malformed path must not panic.
+	_ = validate.StructPartial(c, "Inner[Name")
+}
+
 func TestStructPartial(t *testing.T) {
 	p1 := []string{
 		"NoTag",

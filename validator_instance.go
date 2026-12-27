@@ -438,6 +438,31 @@ func (v *Validate) StructPartial(s interface{}, fields ...string) error {
 	return v.StructPartialCtx(context.Background(), s, fields...)
 }
 
+// splitNamespace splits a partial-validation path on '.' but not on dots inside
+// '[...]', so that a map key containing dots (e.g. "Servers[db.example.com].Name")
+// stays in one piece.
+func splitNamespace(path string) []string {
+	parts := make([]string, 0, 2)
+	start := 0
+	depth := 0
+	for i := 0; i < len(path); i++ {
+		switch path[i] {
+		case leftBracket[0]:
+			depth++
+		case rightBracket[0]:
+			if depth > 0 {
+				depth--
+			}
+		case namespaceSeparator[0]:
+			if depth == 0 {
+				parts = append(parts, path[start:i])
+				start = i + 1
+			}
+		}
+	}
+	return append(parts, path[start:])
+}
+
 // StructPartialCtx validates the fields passed in only, ignoring all others and allows passing of contextual
 // validation information via context.Context
 // Fields may be provided in a namespaced fashion relative to the struct provided
@@ -469,7 +494,7 @@ func (v *Validate) StructPartialCtx(ctx context.Context, s interface{}, fields .
 	name := typ.Name()
 
 	for _, k := range fields {
-		flds := strings.Split(k, namespaceSeparator)
+		flds := splitNamespace(k)
 		if len(flds) > 0 {
 			vd.misc = append(vd.misc[0:0], name...)
 			// Don't append empty name for unnamed structs
@@ -486,6 +511,14 @@ func (v *Validate) StructPartialCtx(ctx context.Context, s interface{}, fields .
 						vd.includeExclude[string(vd.misc)] = struct{}{}
 
 						idx2 := strings.Index(s, rightBracket)
+						if idx2 == -1 {
+							// Unbalanced '[' in a caller-supplied path: keep the rest as text
+							// rather than slicing out of range.
+							vd.misc = append(vd.misc, s[idx:]...)
+							vd.includeExclude[string(vd.misc)] = struct{}{}
+							s = ""
+							break
+						}
 						idx2++
 						vd.misc = append(vd.misc, s[idx:idx2]...)
 						vd.includeExclude[string(vd.misc)] = struct{}{}
