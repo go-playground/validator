@@ -1096,7 +1096,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 		},
 		{
 			tag:         "ulid",
-			translation: "{0} must be a valid ULID",
+			translation: "{0} ต้องเป็น ULID ที่ถูกต้อง",
 			override:    false,
 		},
 		{

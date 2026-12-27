@@ -330,7 +330,7 @@ func TestTranslations(t *testing.T) {
 		},
 		{
 			ns:       "Test.ULID",
-			expected: "ULID must be a valid ULID",
+			expected: "ULID ต้องเป็น ULID ที่ถูกต้อง",
 		},
 		{
 			ns:       "Test.ISBN",
