@@ -661,6 +661,29 @@ func TestStructLevelReturnValidationErrorsWithJSON(t *testing.T) {
 	Equal(t, fe.StructNamespace(), "TestStructReturnValidationErrors.Inner1.TestStructReturnValidationErrorsInner2.String")
 }
 
+type crossFieldNilEmbeddedBase struct {
+	Kind string
+}
+
+type crossFieldNilEmbedded struct {
+	*crossFieldNilEmbeddedBase
+	Name string `validate:"required_if=Kind business"`
+}
+
+func TestCrossFieldTagWithNilEmbeddedStructPointer(t *testing.T) {
+	validate := New()
+
+	// A nil embedded struct pointer must not panic. The cross-field tag cannot
+	// resolve Kind, so Name is treated as not required.
+	err := validate.Struct(crossFieldNilEmbedded{})
+	EqualSkip(t, 2, err, nil)
+
+	// With the embedded struct present the tag resolves as usual.
+	err = validate.Struct(crossFieldNilEmbedded{crossFieldNilEmbeddedBase: &crossFieldNilEmbeddedBase{Kind: "business"}})
+	NotEqualSkip(t, 2, err, nil)
+	AssertError(t, err, "crossFieldNilEmbedded.Name", "crossFieldNilEmbedded.Name", "Name", "Name", "required_if")
+}
+
 func TestStructLevelValidations(t *testing.T) {
 	v1 := New()
 	v1.RegisterStructValidation(StructValidationTestStruct, TestStruct{})

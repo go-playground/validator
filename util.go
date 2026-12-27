@@ -132,7 +132,17 @@ BEGIN:
 				ns = namespace[bracketIdx:]
 			}
 
-			val = current.FieldByName(fld)
+			sf, ok := typ.FieldByName(fld)
+			if !ok {
+				return
+			}
+			// FieldByIndexErr returns an error instead of panicking when the path to a
+			// promoted field goes through a nil embedded struct pointer.
+			fieldVal, err := current.FieldByIndexErr(sf.Index)
+			if err != nil {
+				return
+			}
+			val = fieldVal
 			namespace = ns
 			goto BEGIN
 		}
