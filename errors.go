@@ -1,16 +1,10 @@
 package validator
 
 import (
-	"bytes"
-	"fmt"
 	"reflect"
 	"strings"
 
 	ut "github.com/go-playground/universal-translator"
-)
-
-const (
-	fieldErrMsg = "Key: '%s' Error:Field validation for '%s' failed on the '%s' tag"
 )
 
 // ValidationErrorsTranslations is the translation return type
@@ -40,11 +34,11 @@ type ValidationErrors []FieldError
 // All information to create an error message specific to your application is contained within
 // the FieldError found within the ValidationErrors array
 func (ve ValidationErrors) Error() string {
-	buff := bytes.NewBufferString("")
+	var buff strings.Builder
 
 	for i := 0; i < len(ve); i++ {
 		buff.WriteString(ve[i].Error())
-		buff.WriteString("\n")
+		buff.WriteByte('\n')
 	}
 
 	return strings.TrimSpace(buff.String())
@@ -245,7 +239,7 @@ func (fe *fieldError) Type() reflect.Type {
 
 // Error returns the fieldError's error message
 func (fe *fieldError) Error() string {
-	return fmt.Sprintf(fieldErrMsg, fe.ns, fe.Field(), fe.tag)
+	return "Key: '" + fe.ns + "' Error:Field validation for '" + fe.Field() + "' failed on the '" + fe.tag + "' tag"
 }
 
 // Translate returns the FieldError's translated error
