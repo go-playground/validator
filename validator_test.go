@@ -17965,3 +17965,30 @@ func TestSelfReferentialValueTermination(t *testing.T) {
 	// A Valuer returning a value of its own type.
 	Equal(t, validate.Var(selfReferentialValuer{}, "required"), nil)
 }
+
+func TestExcludeBoundaryRunes(t *testing.T) {
+	validate := New()
+	for _, tt := range []struct {
+		tag   string
+		value string
+		valid bool
+	}{
+		{"excludesfirst=0123456789", "7alice", false},
+		{"excludesfirst=0123456789", "alice7", true},
+		{"excludeslast=0123456789", "alice7", false},
+		{"excludeslast=0123456789", "7alice", true},
+		{"excludesfirst=界é", "éclair", false},
+		{"excludeslast=界é", "世界", false},
+		{"excludesfirst=界é", "a界b", true},
+		{"excludeslast=界é", "a界b", true},
+		{"excludesfirst=�", "", true},
+		{"excludeslast=�", "", true},
+		{"startsnotwith=0123456789", "7alice", true},
+		{"endsnotwith=0123456789", "alice7", true},
+	} {
+		err := validate.Var(tt.value, tt.tag)
+		if (err == nil) != tt.valid {
+			t.Errorf("Var(%q, %q) = %v, want valid=%t", tt.value, tt.tag, err, tt.valid)
+		}
+	}
+}

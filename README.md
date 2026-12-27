@@ -154,6 +154,8 @@ validate := validator.New(validator.WithRequiredStructEnabled())
 | excludes | Excludes |
 | excludesall | Excludes All |
 | excludesrune | Excludes Rune |
+| excludesfirst | First character is outside the supplied set |
+| excludeslast | Last character is outside the supplied set |
 | lowercase | Lowercase |
 | multibyte | Multi-Byte Characters |
 | number | Number |
