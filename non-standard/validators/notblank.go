@@ -3,6 +3,7 @@ package validators
 import (
 	"reflect"
 	"strings"
+	"unicode"
 
 	"github.com/go-playground/validator/v10"
 )
@@ -14,7 +15,9 @@ func NotBlank(fl validator.FieldLevel) bool {
 
 	switch field.Kind() {
 	case reflect.String:
-		return len(strings.Trim(strings.TrimSpace(field.String()), "\x1c\x1d\x1e\x1f")) > 0
+		return strings.TrimFunc(field.String(), func(r rune) bool {
+			return unicode.IsSpace(r) || (r >= '\x1c' && r <= '\x1f')
+		}) != ""
 	case reflect.Chan, reflect.Map, reflect.Slice, reflect.Array:
 		return field.Len() > 0
 	case reflect.Ptr, reflect.Interface, reflect.Func:

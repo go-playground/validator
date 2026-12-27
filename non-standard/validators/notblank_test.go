@@ -63,3 +63,15 @@ func TestNotBlank(t *testing.T) {
 	err = v.Struct(valid)
 	assert.Equal(t, nil, err)
 }
+
+func TestNotBlankMixedWhitespace(t *testing.T) {
+	v := validator.New()
+	assert.Equal(t, nil, v.RegisterValidation("notblank", NotBlank))
+
+	for _, value := range []string{"\x1c \x1f", "\x1d\t\u00a0\x1e"} {
+		if v.Var(value, "notblank") == nil {
+			t.Errorf("expected %q to be blank", value)
+		}
+	}
+	assert.Equal(t, nil, v.Var("\x1c x \x1f", "notblank"))
+}
