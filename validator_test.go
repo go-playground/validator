@@ -667,6 +667,7 @@ type crossFieldNilEmbeddedBase struct {
 
 type crossFieldNilEmbedded struct {
 	*crossFieldNilEmbeddedBase
+
 	Name string `validate:"required_if=Kind business"`
 }
 
