@@ -886,6 +886,22 @@ func TestNilValidator(t *testing.T) {
 	PanicMatches(t, func() { _ = val.StructPartial(ts, "Test") }, "runtime error: invalid memory address or nil pointer dereference")
 }
 
+type orTagNilPointer struct {
+	C *string `validate:"hexcolor|rgb|rgba"`
+}
+
+func TestOrTagNilPointerReportsMatchingTag(t *testing.T) {
+	validate := New()
+
+	err := validate.Struct(orTagNilPointer{})
+	NotEqualSkip(t, 2, err, nil)
+	fe := err.(ValidationErrors)[0]
+
+	// A nil field must report the same alternative in Tag() and ActualTag().
+	EqualSkip(t, 2, fe.Tag(), "hexcolor")
+	EqualSkip(t, 2, fe.ActualTag(), "hexcolor")
+}
+
 func TestStructPartial(t *testing.T) {
 	p1 := []string{
 		"NoTag",
