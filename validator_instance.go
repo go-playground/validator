@@ -516,7 +516,6 @@ func (v *Validate) StructPartialCtx(ctx context.Context, s interface{}, fields .
 							// rather than slicing out of range.
 							vd.misc = append(vd.misc, s[idx:]...)
 							vd.includeExclude[string(vd.misc)] = struct{}{}
-							s = ""
 							break
 						}
 						idx2++
