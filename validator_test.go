@@ -15342,6 +15342,24 @@ func TestPostCodeByIso3166Alpha2(t *testing.T) {
 			{"EK-01-A03-FK-01-", false}, // trailing separator
 			{"93028", false},
 		},
+		"AI": {
+			{"AI-2640", true},
+			{"AI-2641", false},
+		},
+		"NR": {
+			{"NRU68", true},
+			{"NRU69", false},
+		},
+		"NU": {
+			{"9974", true},
+			{"9975", false},
+		},
+		"SH": {
+			{"ASCN 1ZZ", true},
+			{"STHL 1ZZ", true},
+			{"TDCU 1ZZ", true},
+			{"TDCU 1ZA", false},
+		},
 		"LC": {
 			// not support regexp for post code
 			{"123456", false},
@@ -15427,6 +15445,14 @@ func TestPostCodeByIso3166Alpha2Field(t *testing.T) {
 		{"ABC", "VN", false},
 		{"700000", "VN", true},
 		{"A1", "VN", false},
+		{"AI-2640", "AI", true},
+		{"AI2640", "AI", false},
+		{"NRU68", "NR", true},
+		{"NRU 68", "NR", false},
+		{"9974", "NU", true},
+		{"NRU68", "NU", false},
+		{"TDCU 1ZZ", "SH", true},
+		{"TDCU1ZZ", "SH", false},
 		{"123456", "LC", false}, // not support regexp for post code
 		{"123456", "XX", false}, // not support country
 	}
