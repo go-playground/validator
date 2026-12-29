@@ -1196,6 +1196,11 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 			override:    false,
 		},
 		{
+			tag:         "uuid7",
+			translation: "{0}必須是一個有效的V7 UUID",
+			override:    false,
+		},
+		{
 			tag:         "ulid",
 			translation: "{0}必須是一個有效的ULID",
 			override:    false,
