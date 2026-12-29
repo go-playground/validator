@@ -1215,3 +1215,17 @@ func BenchmarkBCP47Extensions(b *testing.B) {
 		})
 	}
 }
+
+func BenchmarkLuhnValidation(b *testing.B) {
+	validate := New()
+	for _, tag := range []string{"luhn_checksum", "credit_card"} {
+		b.Run(tag, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				if err := validate.Var("586824160825533338", tag); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}

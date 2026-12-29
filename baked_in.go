@@ -3616,15 +3616,15 @@ func isDnsRFC1035LabelFormat(fl FieldLevel) bool {
 	return dnsRegexRFC1035Label().MatchString(val)
 }
 
-// digitsHaveLuhnChecksum returns true if and only if the last element of the given digits slice is the Luhn checksum of the previous elements
-func digitsHaveLuhnChecksum(digits []string) bool {
+// digitsHaveLuhnChecksum checks the final digit against the preceding ASCII digits.
+func digitsHaveLuhnChecksum(digits string) bool {
 	size := len(digits)
 	sum := 0
-	for i, digit := range digits {
-		value, err := strconv.Atoi(digit)
-		if err != nil {
+	for i := 0; i < size; i++ {
+		if digits[i] < '0' || digits[i] > '9' {
 			return false
 		}
+		value := int(digits[i] - '0')
 		if size%2 == 0 && i%2 == 0 || size%2 == 1 && i%2 == 1 {
 			v := value * 2
 			if v >= 10 {
@@ -3680,7 +3680,7 @@ func isCreditCard(fl FieldLevel) bool {
 		creditCard.WriteString(segment)
 	}
 
-	ccDigits := strings.Split(creditCard.String(), "")
+	ccDigits := creditCard.String()
 	size := len(ccDigits)
 	if size < 12 || size > 19 {
 		return false
@@ -3692,7 +3692,7 @@ func isCreditCard(fl FieldLevel) bool {
 // hasLuhnChecksum is the validation for validating if the current field's value has a valid Luhn checksum
 func hasLuhnChecksum(fl FieldLevel) bool {
 	field := fl.Field()
-	var str string // convert to a string which will then be split into single digits; easier and more readable than shifting/extracting single digits from a number
+	var str string
 	switch field.Kind() {
 	case reflect.String:
 		str = field.String()
@@ -3707,8 +3707,7 @@ func hasLuhnChecksum(fl FieldLevel) bool {
 	if size < 2 { // there has to be at least one digit that carries a meaning + the checksum
 		return false
 	}
-	digits := strings.Split(str, "")
-	return digitsHaveLuhnChecksum(digits)
+	return digitsHaveLuhnChecksum(str)
 }
 
 // isCron is the validation function for validating if the current field's value is a valid cron expression
