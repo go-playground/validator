@@ -1153,6 +1153,26 @@ func fieldExcludes(fl FieldLevel) bool {
 	return !strings.Contains(field.String(), currentField.String())
 }
 
+// isArrayEqual compares the elements of two arrays of bools, numbers or strings
+// that have the same length and element type. Other arrays are equal when their
+// lengths are.
+func isArrayEqual(a, b reflect.Value) bool {
+	// other kinds can make Equal panic, or compare unlike single fields do
+	kind := a.Type().Elem().Kind()
+	if (kind > reflect.Complex128 && kind != reflect.String) || !b.CanConvert(a.Type()) {
+		return a.Len() == b.Len()
+	}
+
+	// element by element: converting b to the type of a would copy it
+	for i := range a.Len() {
+		if !a.Index(i).Equal(b.Index(i)) {
+			return false
+		}
+	}
+
+	return true
+}
+
 // isNeField is the validation function for validating if the current field's value is not equal to the field specified by the param's value.
 func isNeField(fl FieldLevel) bool {
 	field := fl.Field()
@@ -1174,7 +1194,10 @@ func isNeField(fl FieldLevel) bool {
 	case reflect.Float32, reflect.Float64:
 		return field.Float() != currentField.Float()
 
-	case reflect.Slice, reflect.Map, reflect.Array:
+	case reflect.Array:
+		return !isArrayEqual(field, currentField)
+
+	case reflect.Slice, reflect.Map:
 		return int64(field.Len()) != int64(currentField.Len())
 
 	case reflect.Bool:
@@ -1409,7 +1432,10 @@ func isNeCrossStructField(fl FieldLevel) bool {
 	case reflect.Float32, reflect.Float64:
 		return topField.Float() != field.Float()
 
-	case reflect.Slice, reflect.Map, reflect.Array:
+	case reflect.Array:
+		return !isArrayEqual(field, topField)
+
+	case reflect.Slice, reflect.Map:
 		return int64(topField.Len()) != int64(field.Len())
 
 	case reflect.Bool:
@@ -1456,7 +1482,10 @@ func isEqCrossStructField(fl FieldLevel) bool {
 	case reflect.Float32, reflect.Float64:
 		return topField.Float() == field.Float()
 
-	case reflect.Slice, reflect.Map, reflect.Array:
+	case reflect.Array:
+		return isArrayEqual(field, topField)
+
+	case reflect.Slice, reflect.Map:
 		return int64(topField.Len()) == int64(field.Len())
 
 	case reflect.Bool:
@@ -1503,7 +1532,10 @@ func isEqField(fl FieldLevel) bool {
 	case reflect.Float32, reflect.Float64:
 		return field.Float() == currentField.Float()
 
-	case reflect.Slice, reflect.Map, reflect.Array:
+	case reflect.Array:
+		return isArrayEqual(field, currentField)
+
+	case reflect.Slice, reflect.Map:
 		return int64(field.Len()) == int64(currentField.Len())
 
 	case reflect.Bool:
