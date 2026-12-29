@@ -138,16 +138,17 @@ BEGIN:
 		}
 
 	case reflect.Array, reflect.Slice:
-		idx := strings.Index(namespace, leftBracket)
-		idx2 := strings.Index(namespace, rightBracket)
-
-		arrIdx, _ := strconv.Atoi(namespace[idx+1 : idx2])
-
-		if arrIdx >= current.Len() {
+		endIdx := strings.Index(namespace, rightBracket)
+		if !strings.HasPrefix(namespace, leftBracket) || endIdx < 1 {
 			return
 		}
 
-		startIdx := idx2 + 1
+		arrIdx, err := strconv.Atoi(namespace[1:endIdx])
+		if err != nil || arrIdx < 0 || arrIdx >= current.Len() {
+			return
+		}
+
+		startIdx := endIdx + 1
 
 		if startIdx < len(namespace) {
 			if namespace[startIdx:startIdx+1] == namespaceSeparator {

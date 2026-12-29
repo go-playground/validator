@@ -2137,6 +2137,28 @@ func TestCrossStructEqFieldValidation(t *testing.T) {
 	Equal(t, errs, nil)
 }
 
+func TestInvalidNamespaceIndices(t *testing.T) {
+	v := &validate{v: New()}
+	val := reflect.ValueOf(struct {
+		Items [1][]string
+	}{Items: [1][]string{{"first"}}})
+
+	for _, ns := range []string{
+		"Items[invalid]",
+		"Items[0][]",
+		"Items[-1]",
+		"Items[0][-1]",
+		"Items[0",
+		"Items[0].Name",
+		"Items[0][1]",
+	} {
+		t.Run(ns, func(t *testing.T) {
+			_, _, _, found := v.GetStructFieldOKAdvanced2(val, ns)
+			Equal(t, found, false)
+		})
+	}
+}
+
 func TestCrossNamespaceFieldValidation(t *testing.T) {
 	type SliceStruct struct {
 		Name string
