@@ -16387,6 +16387,26 @@ func TestEINStringValidation(t *testing.T) {
 	}
 }
 
+func TestPrivateBoolFieldsByValue(t *testing.T) {
+	type flags struct {
+		previous bool
+		current  bool `validate:"unique=previous"`
+	}
+
+	validate := New(WithPrivateFieldValidation())
+	if err := validate.Struct(flags{current: true}); err != nil {
+		t.Errorf("distinct booleans failed unique validation: %v", err)
+	}
+
+	for _, value := range []bool{false, true} {
+		err := validate.Struct(flags{previous: value, current: value})
+		NotEqual(t, err, nil)
+		fe := err.(ValidationErrors)[0]
+		Equal(t, fe.Tag(), "unique")
+		Equal(t, fe.Value(), value)
+	}
+}
+
 func TestPrivateFieldsStruct(t *testing.T) {
 	type tc struct {
 		stct     interface{}
