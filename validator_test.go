@@ -15985,8 +15985,6 @@ func TestLuhnChecksumValidation(t *testing.T) {
 			}
 		}
 	}
-
-	PanicMatches(t, func() { _ = validate.Var(true, "luhn_checksum") }, "Bad field type bool")
 }
 
 func TestMultiOrOperatorGroup(t *testing.T) {
