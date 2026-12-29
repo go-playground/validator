@@ -8617,6 +8617,61 @@ func TestMaxValidation(t *testing.T) {
 	Equal(t, errs, nil)
 }
 
+func TestCachedNumber(t *testing.T) {
+	ct := &cTag{param: "010"}
+	calls := 0
+	parse := func(s string) int64 {
+		calls++
+		return asInt(s)
+	}
+
+	Equal(t, cachedNumber(ct, parse), int64(8))
+	Equal(t, cachedNumber(ct, asFloat64), float64(10))
+	Equal(t, cachedNumber(ct, parse), int64(8))
+	Equal(t, calls, 1)
+}
+
+func TestMinMaxConcurrentParameterTypes(t *testing.T) {
+	v := New()
+	for _, value := range []any{8, uint(8), time.Duration(8), float32(10), float64(10)} {
+		t.Run(fmt.Sprintf("%T", value), func(t *testing.T) {
+			t.Parallel()
+			Equal(t, v.Var(value, "min=010,max=010"), nil)
+		})
+	}
+}
+
+func TestMinMaxParameterTypes(t *testing.T) {
+	v := New()
+	v.RegisterAlias("bounds", "min=010,max=0x10")
+
+	// The same tag is shared by all calls to Var. Integers use base 0, floats use decimal.
+	for range 2 {
+		Equal(t, v.Var(8, "min=010"), nil)
+		NotEqual(t, v.Var(float64(9), "min=010"), nil)
+		Equal(t, v.Var("12345678", "min=010"), nil)
+		Equal(t, v.Var(uint64(16), "bounds"), nil)
+		NotEqual(t, v.Var([]int{8, 17}, "dive,bounds"), nil)
+		Equal(t, v.Var(float32(0.1), "max=0.1"), nil)
+		NotEqual(t, v.Var(float64(float32(0.1)), "max=0.1"), nil)
+		Equal(t, v.Var(time.Second, "gte=1s"), nil)
+		Equal(t, v.Var(uint64(1<<63), "lte=18446744073709551615"), nil)
+	}
+}
+
+func TestMinMaxInvalidParameters(t *testing.T) {
+	v := New()
+	Equal(t, v.Var(0, "omitempty,min=bad"), nil)
+	Equal(t, v.Var(1, "eq=1|max=bad"), nil)
+	Equal(t, v.Var(time.Second, "min=1s"), nil)
+	Equal(t, v.Var(-2, "max=-1"), nil)
+	for range 2 {
+		PanicMatches(t, func() { _ = v.Var(1, "min=1s") }, `strconv.ParseInt: parsing "1s": invalid syntax`)
+		PanicMatches(t, func() { _ = v.Var(uint(1), "max=-1") }, `strconv.ParseUint: parsing "-1": invalid syntax`)
+		PanicMatches(t, func() { _ = v.Var(1, "min=bad") }, `strconv.ParseInt: parsing "bad": invalid syntax`)
+	}
+}
+
 func TestMinMaxValidation(t *testing.T) {
 	var errs error
 	validate := New()
