@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -14,6 +15,72 @@ import (
 type Valuer interface {
 	// ValidatorValue returns the value that is supposed to be validated.
 	ValidatorValue() any
+}
+
+var valuerType = reflect.TypeOf((*Valuer)(nil)).Elem()
+
+// valuerValue returns the value exposed by valuer, which is current as a Valuer. ok is false when
+// current only is a Valuer through an embedded pointer or interface that is nil.
+func valuerValue(current reflect.Value, valuer Valuer) (val reflect.Value, ok bool) {
+	// Whether a promoted method accepts a nil receiver is only known by calling it. Any panic that a
+	// nil embedded Valuer cannot explain belongs to the caller.
+	defer func() {
+		if r := recover(); r != nil {
+			if _, isRuntimeErr := r.(runtime.Error); !isRuntimeErr || !hasNilEmbeddedValuer(current, nil) {
+				panic(r)
+			}
+			val, ok = reflect.Value{}, false
+		}
+	}()
+	return reflect.ValueOf(valuer.ValidatorValue()), true
+}
+
+// hasNilEmbeddedValuer reports whether val embeds, at any depth, a nil pointer or interface that implements Valuer.
+func hasNilEmbeddedValuer(val reflect.Value, visited map[reflect.Type]bool) bool {
+	for val.Kind() == reflect.Ptr || val.Kind() == reflect.Interface {
+		val = val.Elem()
+	}
+	if val.Kind() != reflect.Struct || visited[val.Type()] {
+		return false
+	}
+	if visited == nil {
+		visited = make(map[reflect.Type]bool)
+	}
+	typ := val.Type()
+	visited[typ] = true
+
+	for i := 0; i < typ.NumField(); i++ {
+		sf := typ.Field(i)
+		if !sf.Anonymous {
+			continue
+		}
+		field := val.Field(i)
+		if (field.Kind() == reflect.Ptr || field.Kind() == reflect.Interface) && field.IsNil() {
+			if sf.Type.Implements(valuerType) {
+				return true
+			}
+			continue
+		}
+		// Methods of the value inside an interface are not promoted beyond the interface itself.
+		if field.Kind() != reflect.Interface && hasNilEmbeddedValuer(field, visited) {
+			return true
+		}
+	}
+	return false
+}
+
+// fieldByName is like reflect.Value.FieldByName, but does not panic when the field is promoted through
+// a nil embedded pointer. In that case exists is true and reachable is false.
+func fieldByName(val reflect.Value, name string) (field reflect.Value, exists, reachable bool) {
+	sf, ok := val.Type().FieldByName(name)
+	if !ok {
+		return reflect.Value{}, false, false
+	}
+	field, err := val.FieldByIndexErr(sf.Index)
+	if err != nil {
+		return reflect.Value{}, true, false
+	}
+	return field, true, true
 }
 
 // extractTypeInternal gets the actual underlying type of field value.
@@ -39,8 +106,10 @@ BEGIN:
 
 		if current.CanInterface() {
 			if v, ok := current.Interface().(Valuer); ok {
-				current = reflect.ValueOf(v.ValidatorValue())
-				goto BEGIN
+				if val, ok := valuerValue(current, v); ok {
+					current = val
+					goto BEGIN
+				}
 			}
 		}
 
@@ -57,8 +126,10 @@ BEGIN:
 
 		if current.CanInterface() {
 			if v, ok := current.Interface().(Valuer); ok {
-				current = reflect.ValueOf(v.ValidatorValue())
-				goto BEGIN
+				if val, ok := valuerValue(current, v); ok {
+					current = val
+					goto BEGIN
+				}
 			}
 		}
 
@@ -72,8 +143,10 @@ BEGIN:
 
 		if current.CanInterface() {
 			if v, ok := current.Interface().(Valuer); ok {
-				current = reflect.ValueOf(v.ValidatorValue())
-				goto BEGIN
+				if val, ok := valuerValue(current, v); ok {
+					current = val
+					goto BEGIN
+				}
 			}
 		}
 
@@ -132,7 +205,11 @@ BEGIN:
 				ns = namespace[bracketIdx:]
 			}
 
-			val = current.FieldByName(fld)
+			var reachable bool
+			val, _, reachable = fieldByName(current, fld)
+			if !reachable {
+				return reflect.Value{}, reflect.Invalid, false, false
+			}
 			namespace = ns
 			goto BEGIN
 		}
