@@ -4016,6 +4016,15 @@ func TestSSNValidation(t *testing.T) {
 		{"66690-76", false},
 		{"191 60 2869", true},
 		{"191-60-2869", true},
+		// the SSA never assigns area number 000, 666 or 900-999
+		{"000-12-3456", false},
+		{"666-12-3456", false},
+		{"900-12-3456", false},
+		{"999-12-3456", false},
+		{"001-12-3456", true},
+		{"665-12-3456", true},
+		{"667-12-3456", true},
+		{"899-12-3456", true},
 	}
 
 	validate := New()
