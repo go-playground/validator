@@ -18020,3 +18020,97 @@ func TestSelfReferentialValueTermination(t *testing.T) {
 	// A Valuer returning a value of its own type.
 	Equal(t, validate.Var(selfReferentialValuer{}, "required"), nil)
 }
+
+func TestPrivateTimeFields(t *testing.T) {
+	type namedTime time.Time
+
+	type ref struct {
+		at time.Time
+	}
+
+	type times struct {
+		ref ref
+		at  time.Time
+
+		gt  time.Time `validate:"gt"`
+		gte time.Time `validate:"gte"`
+		lt  time.Time `validate:"lt"`
+		lte time.Time `validate:"lte"`
+
+		eqfield  time.Time `validate:"eqfield=at"`
+		nefield  time.Time `validate:"nefield=at"`
+		gtfield  time.Time `validate:"gtfield=at"`
+		gtefield time.Time `validate:"gtefield=at"`
+		ltfield  time.Time `validate:"ltfield=at"`
+		ltefield time.Time `validate:"ltefield=at"`
+
+		eqcsfield  time.Time `validate:"eqcsfield=ref.at"`
+		necsfield  time.Time `validate:"necsfield=ref.at"`
+		gtcsfield  time.Time `validate:"gtcsfield=ref.at"`
+		gtecsfield time.Time `validate:"gtecsfield=ref.at"`
+		ltcsfield  time.Time `validate:"ltcsfield=ref.at"`
+		ltecsfield time.Time `validate:"ltecsfield=ref.at"`
+
+		named   namedTime            `validate:"gt"`
+		pointer *time.Time           `validate:"gt"`
+		mapped  map[string]time.Time `validate:"dive,gt"`
+	}
+
+	now := time.Now()
+	past, future := now.Add(-time.Hour), now.Add(time.Hour)
+
+	build := func(same, before, after time.Time) times {
+		return times{
+			ref: ref{at: now}, at: now,
+			gt: after, gte: after, lt: before, lte: before,
+			eqfield: same, nefield: after, gtfield: after, gtefield: after, ltfield: before, ltefield: before,
+			eqcsfield: same, necsfield: after, gtcsfield: after, gtecsfield: after, ltcsfield: before, ltecsfield: before,
+			named: namedTime(after), pointer: &after, mapped: map[string]time.Time{"key": after},
+		}
+	}
+
+	validate := New(WithPrivateFieldValidation())
+
+	// the location differs, but it is still the same instant
+	valid := build(now.In(time.FixedZone("test", 3600)), past, future)
+	Equal(t, validate.Struct(valid), nil)
+	Equal(t, validate.Struct(&valid), nil)
+
+	invalid := build(past, future, past)
+	invalid.nefield, invalid.necsfield = now, now
+
+	for _, s := range []interface{}{invalid, &invalid} {
+		err := validate.Struct(s)
+		NotEqual(t, err, nil)
+		Equal(t, len(err.(ValidationErrors)), 19)
+	}
+
+	// an exported field can refer to an unexported one without WithPrivateFieldValidation
+	type mixed struct {
+		start time.Time
+		End   time.Time `validate:"gtfield=start"`
+	}
+
+	validate = New()
+	Equal(t, validate.Struct(mixed{start: past, End: future}), nil)
+	Equal(t, validate.Struct(&mixed{start: past, End: future}), nil)
+	AssertError(t, validate.Struct(mixed{start: future, End: past}), "mixed.End", "mixed.End", "End", "End", "gtfield")
+}
+
+func TestTimeValue(t *testing.T) {
+	type private struct {
+		at time.Time
+	}
+
+	for _, want := range []time.Time{
+		{},
+		time.Now(), // has a monotonic clock reading
+		time.Now().UTC(),
+		time.Date(2020, 1, 2, 3, 4, 5, 6, time.FixedZone("test", 3600)),
+	} {
+		// == also compares the monotonic clock reading and the location
+		Equal(t, timeValue(reflect.ValueOf(want)) == want, true)
+		Equal(t, timeValue(reflect.ValueOf(private{at: want}).Field(0)) == want, true)
+		Equal(t, timeValue(reflect.ValueOf(&private{at: want}).Elem().Field(0)) == want, true)
+	}
+}

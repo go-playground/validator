@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 	"strconv"
+	"time"
 	"unsafe"
 )
 
@@ -534,4 +535,36 @@ func getValue(val reflect.Value) interface{} {
 	default:
 		return val.String()
 	}
+}
+
+// timeValue returns the time held by val, whose type must be convertible to time.Time.
+// Unlike getValue it can also read unexported fields that are not addressable, e.g.
+// those of a struct passed by value.
+func timeValue(val reflect.Value) time.Time {
+	if val.CanInterface() {
+		return val.Convert(timeType).Interface().(time.Time)
+	}
+
+	var t time.Time
+
+	// reflect refuses to hand out the value as a whole, but its fields can still be read
+	// by kind, so copy them one by one.
+	dst := reflect.ValueOf(&t).Elem()
+	for i := 0; i < dst.NumField(); i++ {
+		src, field := val.Field(i), dst.Field(i)
+		field = reflect.NewAt(field.Type(), unsafe.Pointer(field.UnsafeAddr())).Elem()
+
+		switch src.Kind() {
+		case reflect.Uint64:
+			field.SetUint(src.Uint())
+		case reflect.Int64:
+			field.SetInt(src.Int())
+		case reflect.Ptr:
+			field.Set(reflect.NewAt(field.Type().Elem(), src.UnsafePointer()))
+		default:
+			panic(fmt.Sprintf("Bad field type %s", src.Type()))
+		}
+	}
+
+	return t
 }
