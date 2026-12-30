@@ -14867,6 +14867,8 @@ func TestBCP47StrictLanguageTagValidation(t *testing.T) {
 		{"frm-Aran-FR-x-a", true},
 		{"frm-Aran-FR-x-1234567a", true},
 		{"frm-Aran-FR-x-1234567a-abcde", true},
+		{"x-fr-CH", true}, // example from RFC 5646 section 2.2.1
+		{"x-a-b-c", true},
 
 		// From RFC Appendix A.
 		//
@@ -14945,6 +14947,9 @@ func TestBCP47StrictLanguageTagValidation(t *testing.T) {
 		// privateuse
 		{"frm-Aran-FR-x-12345678a", false}, // too long
 		{"frm-Aran-FR-x-", false},          // too short
+		{"x-fr-123456789", false},          // second subtag too long
+		{"x-fr-", false},                   // second subtag too short
+		{"x-", false},                      // too short
 	}
 
 	validate := New()
