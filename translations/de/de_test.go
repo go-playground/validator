@@ -372,7 +372,7 @@ func TestTranslations(t *testing.T) {
 		},
 		{
 			ns:       "Test.MultiByte",
-			expected: "MultiByte darf nur Mehrbyte-Zeichen enthalten",
+			expected: "MultiByte muss Mehrbyte-Zeichen enthalten",
 		},
 		{
 			ns:       "Test.ASCII",
@@ -592,7 +592,7 @@ func TestTranslations(t *testing.T) {
 		},
 		{
 			ns:       "Test.GteTime",
-			expected: "GteTime muss vor dem aktuellen Datum und Uhrzeit liegen oder gleich sein",
+			expected: "GteTime muss nach dem aktuellen Datum und Uhrzeit liegen oder gleich sein",
 		},
 		{
 			ns:       "Test.GtString",
@@ -604,11 +604,11 @@ func TestTranslations(t *testing.T) {
 		},
 		{
 			ns:       "Test.GtMultiple",
-			expected: "GtMultiple muss 2 Elemente oder mehr enthalten",
+			expected: "GtMultiple muss mehr als 2 Elemente enthalten",
 		},
 		{
 			ns:       "Test.GtTime",
-			expected: "GtTime muss vor dem aktuellen Datum und Uhrzeit liegen",
+			expected: "GtTime muss nach dem aktuellen Datum und Uhrzeit liegen",
 		},
 		{
 			ns:       "Test.LteString",
@@ -636,7 +636,7 @@ func TestTranslations(t *testing.T) {
 		},
 		{
 			ns:       "Test.LtMultiple",
-			expected: "LtMultiple muss 2 Elemente oder weniger enthalten",
+			expected: "LtMultiple muss weniger als 2 Elemente enthalten",
 		},
 		{
 			ns:       "Test.LtTime",
@@ -692,7 +692,7 @@ func TestTranslations(t *testing.T) {
 		},
 		{
 			ns:       "Test.LenString",
-			expected: "LenString darf nur 1 Zeichen lang sein",
+			expected: "LenString muss genau 1 Zeichen lang sein",
 		},
 		{
 			ns:       "Test.LenNumber",
@@ -772,7 +772,7 @@ func TestTranslations(t *testing.T) {
 		},
 		{
 			ns:       "Test.StrPtrLen",
-			expected: "StrPtrLen darf nur 2 Zeichen lang sein",
+			expected: "StrPtrLen muss genau 2 Zeichen lang sein",
 		},
 		{
 			ns:       "Test.StrPtrLt",
