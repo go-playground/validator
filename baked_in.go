@@ -1753,6 +1753,12 @@ func isURL(fl FieldLevel) bool {
 		if err != nil || url.Scheme == "" {
 			return false
 		}
+		if port := url.Port(); port != "" {
+			if _, err := strconv.ParseUint(port, 10, 16); err != nil {
+				return false
+			}
+		}
+
 		isFileScheme := url.Scheme == "file"
 
 		if (isFileScheme && (len(url.Path) == 0 || url.Path == "/")) || (!isFileScheme && len(url.Host) == 0 && len(url.Fragment) == 0 && len(url.Opaque) == 0) {
