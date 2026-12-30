@@ -523,6 +523,8 @@ func getValue(val reflect.Value) interface{} {
 	}
 
 	switch val.Kind() {
+	case reflect.Bool:
+		return val.Bool()
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
 		return val.Int()
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
