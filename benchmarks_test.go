@@ -1215,3 +1215,26 @@ func BenchmarkBCP47Extensions(b *testing.B) {
 		})
 	}
 }
+
+func BenchmarkValidationErrorsString(b *testing.B) {
+	type Item struct {
+		Name string `validate:"required"`
+		Qty  int    `validate:"gt=0"`
+	}
+	type Order struct {
+		Items []Item `validate:"dive"`
+	}
+	validate := New()
+	for _, tc := range []struct {
+		name string
+		size int
+	}{{"OneItem", 1}, {"TenItems", 10}} {
+		b.Run(tc.name, func(b *testing.B) {
+			err := validate.Struct(Order{Items: make([]Item, tc.size)})
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				_ = err.Error()
+			}
+		})
+	}
+}

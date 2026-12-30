@@ -17995,3 +17995,22 @@ func TestSelfReferentialValueTermination(t *testing.T) {
 	// A Valuer returning a value of its own type.
 	Equal(t, validate.Var(selfReferentialValuer{}, "required"), nil)
 }
+
+func TestValidationErrorsString(t *testing.T) {
+	type Address struct {
+		City string `validate:"required"`
+		Zip  string `validate:"len=5"`
+	}
+	type Order struct {
+		ShipTo Address
+	}
+	err := New().Struct(Order{})
+	const city = "Key: 'Order.ShipTo.City' Error:Field validation for 'City' failed on the 'required' tag"
+	const zip = "Key: 'Order.ShipTo.Zip' Error:Field validation for 'Zip' failed on the 'len' tag"
+	if got := err.Error(); got != city+"\n"+zip {
+		t.Errorf("unexpected validation message: %q", got)
+	}
+	if got := (ValidationErrors{}).Error(); got != "" {
+		t.Errorf("unexpected empty validation message: %q", got)
+	}
+}
