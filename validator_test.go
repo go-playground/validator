@@ -661,6 +661,27 @@ func TestStructLevelReturnValidationErrorsWithJSON(t *testing.T) {
 	Equal(t, fe.StructNamespace(), "TestStructReturnValidationErrors.Inner1.TestStructReturnValidationErrorsInner2.String")
 }
 
+func TestStructLevelReportValidationErrorsReuse(t *testing.T) {
+	type Address struct {
+		Street string `validate:"required"`
+	}
+	type Order struct{}
+
+	validate := New()
+	var original ValidationErrors
+	validate.RegisterStructValidation(func(sl StructLevel) {
+		original = sl.Validator().Struct(Address{}).(ValidationErrors)
+		sl.ReportValidationErrors("shipping.", "Shipping.", original)
+		sl.ReportValidationErrors("billing.", "Billing.", original)
+	}, Order{})
+
+	errs := validate.Struct(Order{}).(ValidationErrors)
+	Equal(t, len(errs), 2)
+	AssertError(t, errs, "Order.shipping.Address.Street", "Order.Shipping.Address.Street", "Street", "Street", "required")
+	AssertError(t, errs, "Order.billing.Address.Street", "Order.Billing.Address.Street", "Street", "Street", "required")
+	AssertError(t, original, "Address.Street", "Address.Street", "Street", "Street", "required")
+}
+
 func TestStructLevelValidations(t *testing.T) {
 	v1 := New()
 	v1.RegisterStructValidation(StructValidationTestStruct, TestStruct{})

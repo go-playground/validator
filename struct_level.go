@@ -54,7 +54,7 @@ type StructLevel interface {
 	// and process on the flip side it's up to you.
 	ReportError(field interface{}, fieldName, structFieldName string, tag, param string)
 
-	// ReportValidationErrors reports an error just by passing ValidationErrors
+	// ReportValidationErrors reports the supplied errors without modifying them.
 	//
 	// NOTES:
 	//
@@ -159,13 +159,11 @@ func (v *validate) ReportError(field interface{}, fieldName, structFieldName, ta
 //
 // NOTE: this function prepends the current namespace to the relative ones.
 func (v *validate) ReportValidationErrors(relativeNamespace, relativeStructNamespace string, errs ValidationErrors) {
-	var err *fieldError
-
 	for i := 0; i < len(errs); i++ {
-		err = errs[i].(*fieldError)
+		err := *errs[i].(*fieldError)
 		err.ns = string(append(append(v.ns, relativeNamespace...), err.ns...))
 		err.structNs = string(append(append(v.actualNs, relativeStructNamespace...), err.structNs...))
 
-		v.errs = append(v.errs, err)
+		v.errs = append(v.errs, &err)
 	}
 }
