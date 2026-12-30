@@ -937,6 +937,24 @@ func BenchmarkStructSimpleFailureParallel(b *testing.B) {
 	})
 }
 
+func BenchmarkStructPointerFieldsSuccess(b *testing.B) {
+	validate := New()
+	type Foo struct {
+		Name     *string `validate:"required"`
+		Nickname *string `validate:"omitempty,min=2"`
+		Age      *int    `validate:"omitnil,min=1"`
+		Score    *int    `validate:"omitzero,max=100"`
+	}
+
+	name, age, score := "Foobar", 7, 42
+	validFoo := &Foo{Name: &name, Nickname: &name, Age: &age, Score: &score}
+
+	b.ResetTimer()
+	for n := 0; n < b.N; n++ {
+		_ = validate.Struct(validFoo)
+	}
+}
+
 func BenchmarkStructComplexSuccess(b *testing.B) {
 	validate := New()
 	tSuccess := &TestString{

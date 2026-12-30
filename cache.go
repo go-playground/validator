@@ -81,6 +81,7 @@ type cField struct {
 	name       string
 	altName    string
 	namesEqual bool
+	plain      bool // extractTypeInternal leaves this field's type as is, custom type funcs aside
 	cTags      *cTag
 }
 
@@ -160,12 +161,14 @@ func (v *Validate) extractStructCache(current reflect.Value, sName string) *cStr
 			ctag = new(cTag)
 		}
 
+		kind := fld.Type.Kind()
 		cs.fields = append(cs.fields, &cField{
 			idx:        i,
 			name:       fld.Name,
 			altName:    customName,
 			cTags:      ctag,
 			namesEqual: fld.Name == customName,
+			plain:      kind != reflect.Ptr && kind != reflect.Interface && !fld.Type.Implements(valuerType),
 		})
 	}
 	v.structCache.Set(typ, cs)
