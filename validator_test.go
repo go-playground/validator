@@ -9726,6 +9726,21 @@ func TestRgba(t *testing.T) {
 	errs = validate.Var(s, "rgba")
 	Equal(t, errs, nil)
 
+	s = "rgba(101%,50%,50%,1)"
+	errs = validate.Var(s, "rgba")
+	NotEqual(t, errs, nil)
+	AssertError(t, errs, "", "", "", "", "rgba")
+
+	s = "rgba(50%,101%,50%,1)"
+	errs = validate.Var(s, "rgba")
+	NotEqual(t, errs, nil)
+	AssertError(t, errs, "", "", "", "", "rgba")
+
+	s = "rgba(12%,55%,101%,0.12)"
+	errs = validate.Var(s, "rgba")
+	NotEqual(t, errs, nil)
+	AssertError(t, errs, "", "", "", "", "rgba")
+
 	s = "rgba(12%,55,100%,0.12)"
 	errs = validate.Var(s, "rgba")
 	NotEqual(t, errs, nil)
@@ -9766,6 +9781,26 @@ func TestRgb(t *testing.T) {
 	s = "rgb(10%,  50%, 100%)"
 	errs = validate.Var(s, "rgb")
 	Equal(t, errs, nil)
+
+	s = "rgb(101%, 50%, 100%)"
+	errs = validate.Var(s, "rgb")
+	NotEqual(t, errs, nil)
+	AssertError(t, errs, "", "", "", "", "rgb")
+
+	s = "rgb(50%,101%,50%)"
+	errs = validate.Var(s, "rgb")
+	NotEqual(t, errs, nil)
+	AssertError(t, errs, "", "", "", "", "rgb")
+
+	s = "rgb(50%,50%,101%)"
+	errs = validate.Var(s, "rgb")
+	NotEqual(t, errs, nil)
+	AssertError(t, errs, "", "", "", "", "rgb")
+
+	s = "rgb(255%,255%,255%)"
+	errs = validate.Var(s, "rgb")
+	NotEqual(t, errs, nil)
+	AssertError(t, errs, "", "", "", "", "rgb")
 
 	s = "rgb(10%,  50%, 55)"
 	errs = validate.Var(s, "rgb")
