@@ -12,6 +12,7 @@ import (
 	"image"
 	"image/jpeg"
 	"image/png"
+	"math"
 	"net"
 	"os"
 	"path/filepath"
@@ -11775,6 +11776,9 @@ func TestUniqueValidation(t *testing.T) {
 		{map[string]*int{"one": intPtr(1), "two": intPtr(2)}, true},
 		{map[string]*float64{"one": float64Ptr(1.1), "two": float64Ptr(1.1)}, false},
 		{map[string]*float64{"one": float64Ptr(1.1), "two": float64Ptr(1.2)}, true},
+		{map[float64]string{math.NaN(): "a"}, true},
+		{map[float64]string{math.NaN(): "a", math.NaN(): "b"}, true},
+		{map[float64]string{math.NaN(): "a", math.NaN(): "a"}, false},
 	}
 
 	validate := New()
