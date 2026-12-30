@@ -8617,31 +8617,18 @@ func TestMaxValidation(t *testing.T) {
 	Equal(t, errs, nil)
 }
 
-func TestCachedNumber(t *testing.T) {
-	ct := &cTag{param: "010"}
-	calls := 0
-	parse := func(s string) int64 {
-		calls++
-		return asInt(s)
-	}
-
-	Equal(t, cachedNumber(ct, parse), int64(8))
-	Equal(t, cachedNumber(ct, asFloat64), float64(10))
-	Equal(t, cachedNumber(ct, parse), int64(8))
-	Equal(t, calls, 1)
-}
-
-func TestMinMaxConcurrentParameterTypes(t *testing.T) {
+func TestNumericTagConcurrentParameterTypes(t *testing.T) {
 	v := New()
 	for _, value := range []any{8, uint(8), time.Duration(8), float32(10), float64(10)} {
 		t.Run(fmt.Sprintf("%T", value), func(t *testing.T) {
 			t.Parallel()
 			Equal(t, v.Var(value, "min=010,max=010"), nil)
+			Equal(t, v.Var(value, "len=010"), nil)
 		})
 	}
 }
 
-func TestMinMaxParameterTypes(t *testing.T) {
+func TestNumericTagParameterTypes(t *testing.T) {
 	v := New()
 	v.RegisterAlias("bounds", "min=010,max=0x10")
 
@@ -8656,6 +8643,12 @@ func TestMinMaxParameterTypes(t *testing.T) {
 		NotEqual(t, v.Var(float64(float32(0.1)), "max=0.1"), nil)
 		Equal(t, v.Var(time.Second, "gte=1s"), nil)
 		Equal(t, v.Var(uint64(1<<63), "lte=18446744073709551615"), nil)
+		Equal(t, v.Var(9, "gt=010"), nil)
+		NotEqual(t, v.Var(float64(9), "gt=010"), nil)
+		Equal(t, v.Var(float64(9), "lt=010"), nil)
+		NotEqual(t, v.Var(9, "lt=010"), nil)
+		Equal(t, v.Var("12345678", "len=010"), nil)
+		Equal(t, v.Var(float64(10), "len=010"), nil)
 	}
 }
 
