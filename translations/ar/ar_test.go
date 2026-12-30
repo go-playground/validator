@@ -10,6 +10,10 @@ import (
 	"github.com/go-playground/validator/v10"
 )
 
+type Foo struct{}
+
+func (Foo) IsBar() bool { return false }
+
 func TestTranslations(t *testing.T) {
 	eng := english.New()
 	uni := ut.New(eng, eng)
@@ -79,6 +83,10 @@ func TestTranslations(t *testing.T) {
 		LteFieldString    string            `validate:"ltefield=MaxString"`
 		AlphaString       string            `validate:"alpha"`
 		AlphanumString    string            `validate:"alphanum"`
+		AlphaSpace        string            `validate:"alphaspace"`
+		AlphaNumSpace     string            `validate:"alphanumspace"`
+		AlphaUnicode      string            `validate:"alphaunicode"`
+		AlphaNumUnicode   string            `validate:"alphanumunicode"`
 		NumericString     string            `validate:"numeric"`
 		NumberString      string            `validate:"number"`
 		HexadecimalString string            `validate:"hexadecimal"`
@@ -92,6 +100,10 @@ func TestTranslations(t *testing.T) {
 		URI               string            `validate:"uri"`
 		Base64            string            `validate:"base64"`
 		Contains          string            `validate:"contains=purpose"`
+		StartsWith        string            `validate:"startswith=start"`
+		EndsWith          string            `validate:"endswith=end"`
+		StartsNotWith     string            `validate:"startsnotwith=start"`
+		EndsNotWith       string            `validate:"endsnotwith=end"`
 		ContainsAny       string            `validate:"containsany=!@#$"`
 		Excludes          string            `validate:"excludes=text"`
 		ExcludesAll       string            `validate:"excludesall=!@#$"`
@@ -100,10 +112,12 @@ func TestTranslations(t *testing.T) {
 		ISBN10            string            `validate:"isbn10"`
 		ISBN13            string            `validate:"isbn13"`
 		ISSN              string            `validate:"issn"`
+		URN               string            `validate:"urn_rfc2141"`
 		UUID              string            `validate:"uuid"`
 		UUID3             string            `validate:"uuid3"`
 		UUID4             string            `validate:"uuid4"`
 		UUID5             string            `validate:"uuid5"`
+		UUID7             string            `validate:"uuid7"`
 		ULID              string            `validate:"ulid"`
 		ASCII             string            `validate:"ascii"`
 		PrintableASCII    string            `validate:"printascii"`
@@ -161,6 +175,9 @@ func TestTranslations(t *testing.T) {
 		MD5String         string        `validate:"md5"`
 		SHA256String      string        `validate:"sha256"`
 		Semver            string        `validate:"semver"`
+		Timezone          string            `validate:"timezone"`
+		BCP47Strict       string            `validate:"bcp47_strict_language_tag"`
+		ValidateFn        Foo               `validate:"validateFn=IsBar"`
 	}
 
 	var test Test
@@ -227,6 +244,16 @@ func TestTranslations(t *testing.T) {
 	test.MD5String = "invalid-md5"
 	test.SHA256String = "invalid-sha256"
 	test.Semver = "invalid-semver"
+	test.AlphaSpace = "abc3"
+	test.AlphaNumSpace = "abc!"
+	test.AlphaUnicode = "abc3"
+	test.AlphaNumUnicode = "abc!"
+	test.StartsWith = "end"
+	test.EndsWith = "start"
+	test.StartsNotWith = "start value"
+	test.EndsNotWith = "value end"
+	test.Timezone = "abc"
+	test.BCP47Strict = "!!!"
 
 	err = validate.Struct(test)
 	NotEqual(t, err, nil)
@@ -749,6 +776,58 @@ func TestTranslations(t *testing.T) {
 		{
 			ns:       "Test.Semver",
 			expected: "يجب أن يكون Semver إصدار دلالي صالح",
+		},
+		{
+			ns:       "Test.AlphaSpace",
+			expected: "يمكن أن يحتوي AlphaSpace على أحرف أبجدية ومسافات فقط",
+		},
+		{
+			ns:       "Test.AlphaNumSpace",
+			expected: "يمكن أن يحتوي AlphaNumSpace على أحرف أبجدية رقمية ومسافات فقط",
+		},
+		{
+			ns:       "Test.AlphaUnicode",
+			expected: "يمكن أن يحتوي AlphaUnicode على أحرف أبجدية من يونيكود فقط",
+		},
+		{
+			ns:       "Test.AlphaNumUnicode",
+			expected: "يمكن أن يحتوي AlphaNumUnicode على أحرف أبجدية رقمية من يونيكود فقط",
+		},
+		{
+			ns:       "Test.StartsWith",
+			expected: "يجب أن يبدأ StartsWith بـ 'start'",
+		},
+		{
+			ns:       "Test.EndsWith",
+			expected: "يجب أن ينتهي EndsWith بـ 'end'",
+		},
+		{
+			ns:       "Test.StartsNotWith",
+			expected: "يجب ألا يبدأ StartsNotWith بـ 'start'",
+		},
+		{
+			ns:       "Test.EndsNotWith",
+			expected: "يجب ألا ينتهي EndsNotWith بـ 'end'",
+		},
+		{
+			ns:       "Test.URN",
+			expected: "يجب أن يكون URN URN صالحًا وفق RFC 2141",
+		},
+		{
+			ns:       "Test.UUID7",
+			expected: "يجب أن يكون UUID7 UUID صالح من النسخة 7",
+		},
+		{
+			ns:       "Test.Timezone",
+			expected: "يجب أن يكون Timezone منطقة زمنية صالحة",
+		},
+		{
+			ns:       "Test.BCP47Strict",
+			expected: "يجب أن يكون BCP47Strict وسم لغة BCP 47 صالحًا",
+		},
+		{
+			ns:       "Test.ValidateFn",
+			expected: "يجب أن يكون ValidateFn كائنًا صالحًا",
 		},
 	}
 
