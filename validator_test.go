@@ -3134,34 +3134,63 @@ func TestIP4AddrValidation(t *testing.T) {
 }
 
 func TestUnixAddrValidation(t *testing.T) {
+	validate := New()
+
 	tests := []struct {
+		name     string
 		param    string
 		expected bool
 	}{
-		{"", true},
-		{"v.sock", true},
+		{"empty", "", false},
+		{"too_long", "/" + strings.Repeat("a", 2000), false},
+		{"too_long_abstract", "@" + strings.Repeat("a", 2000), false},
+		{"relative_path", "v.sock", true},
+		{"non_existent_path", "/nonexistent/v.sock", true},
+		{"non_existent_abstract", "@nonexistent_abstract_socket", true},
 	}
 
-	validate := New()
-
-	for i, test := range tests {
-		errs := validate.Var(test.param, "unix_addr")
-		if test.expected {
-			if !IsEqual(errs, nil) {
-				t.Fatalf("Index: %d unix_addr failed Error: %s", i, errs)
-			}
-		} else {
-			if IsEqual(errs, nil) {
-				t.Log(test.param, IsEqual(errs, nil))
-				t.Fatalf("Index: %d unix_addr failed Error: %s", i, errs)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			errs := validate.Var(test.param, "unix_addr")
+			if test.expected {
+				Equal(t, errs, nil)
 			} else {
-				val := getError(errs, "", "")
-				if val.Tag() != "unix_addr" {
-					t.Fatalf("Index: %d unix_addr failed Error: %s", i, errs)
+				NotEqual(t, errs, nil)
+				AssertError(t, errs, "", "", "", "", "unix_addr")
+			}
+		})
+	}
+
+	// The maximum length depends on the OS, so check that we agree with what it really accepts.
+	t.Run("length_limit_matches_os", func(t *testing.T) {
+		if runtime.GOOS == "windows" {
+			t.Skip("Unix domain sockets are not supported on all Windows versions")
+		}
+
+		// Relative paths keep the length independent of where the temp dir is.
+		t.Chdir(t.TempDir())
+
+		prefixes := []string{"s"}
+		if runtime.GOOS == "linux" {
+			prefixes = append(prefixes, fmt.Sprintf("@%d_", time.Now().UnixNano()))
+		}
+
+		for _, prefix := range prefixes {
+			for length := 100; length <= 110; length++ {
+				addr := prefix + strings.Repeat("a", length-len(prefix))
+
+				var lc net.ListenConfig
+				listener, err := lc.Listen(t.Context(), "unix", addr)
+				if err == nil {
+					_ = listener.Close()
+				}
+
+				if valid := validate.Var(addr, "unix_addr") == nil; valid != (err == nil) {
+					t.Errorf("%q (%d bytes): unix_addr valid = %t, but listen error = %v", addr, length, valid, err)
 				}
 			}
 		}
-	}
+	})
 }
 
 func TestUnixDomainSocketExistsValidation(t *testing.T) {

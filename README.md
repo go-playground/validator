@@ -123,7 +123,7 @@ validate := validator.New(validator.WithRequiredStructEnabled())
 | udp4_addr | User Datagram Protocol Address UDPv4 |
 | udp6_addr | User Datagram Protocol Address UDPv6 |
 | udp_addr | User Datagram Protocol Address UDP |
-| unix_addr | Unix domain socket end point Address |
+| unix_addr | Unix domain socket end point Address (not empty or too long, does not check that the socket exists) |
 | uds_exists | Unix domain socket exists (checks filesystem sockets and Linux abstract sockets) |
 | uri | URI String |
 | url | URL String |
