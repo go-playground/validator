@@ -179,6 +179,10 @@ func TestTranslations(t *testing.T) {
 		StrPtrGte             *string           `validate:"gte=10"`
 		OneOfString           string            `validate:"oneof=red green"`
 		OneOfInt              int               `validate:"oneof=5 63"`
+		OneOfCIString         string            `validate:"oneofci=red green"`
+		NoneOfString          string            `validate:"noneof=red green"`
+		NoneOfInt             int               `validate:"noneof=5 63"`
+		NoneOfCIString        string            `validate:"noneofci=red green"`
 		UniqueSlice           []string          `validate:"unique"`
 		UniqueArray           [3]string         `validate:"unique"`
 		UniqueMap             map[string]string `validate:"unique"`
@@ -274,6 +278,10 @@ func TestTranslations(t *testing.T) {
 
 	test.MinDuration = 1 * time.Hour
 	test.MaxDuration = 3 * time.Hour
+
+	test.NoneOfString = "red"
+	test.NoneOfInt = 5
+	test.NoneOfCIString = "RED"
 
 	test.Inner.RequiredIf = "abcd"
 
@@ -806,6 +814,22 @@ func TestTranslations(t *testing.T) {
 		{
 			ns:       "Test.OneOfInt",
 			expected: "OneOfInt must be one of [5 63]",
+		},
+		{
+			ns:       "Test.OneOfCIString",
+			expected: "OneOfCIString must be one of [red green]",
+		},
+		{
+			ns:       "Test.NoneOfString",
+			expected: "NoneOfString must not be one of [red green]",
+		},
+		{
+			ns:       "Test.NoneOfInt",
+			expected: "NoneOfInt must not be one of [5 63]",
+		},
+		{
+			ns:       "Test.NoneOfCIString",
+			expected: "NoneOfCIString must not be one of [red green]",
 		},
 		{
 			ns:       "Test.UniqueSlice",
