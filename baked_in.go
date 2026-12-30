@@ -709,14 +709,14 @@ func hasMultiByteCharacter(fl FieldLevel) bool {
 		return true
 	}
 
-	return multibyteRegex().MatchString(field.String())
+	return !allBytesBetween(field.String(), 0, 0x7f)
 }
 
 // isPrintableASCII is the validation function for validating if the field's value is a valid printable ASCII character.
 func isPrintableASCII(fl FieldLevel) bool {
 	field := fl.Field()
 	if field.Kind() == reflect.String {
-		return printableASCIIRegex().MatchString(field.String())
+		return allBytesBetween(field.String(), ' ', '~')
 	}
 	return false
 }
@@ -725,109 +725,110 @@ func isPrintableASCII(fl FieldLevel) bool {
 func isASCII(fl FieldLevel) bool {
 	field := fl.Field()
 	if field.Kind() == reflect.String {
-		return aSCIIRegex().MatchString(field.String())
+		return allBytesBetween(field.String(), 0, 0x7f)
 	}
 	return false
 }
 
 // isUUID5 is the validation function for validating if the field's value is a valid v5 UUID.
 func isUUID5(fl FieldLevel) bool {
-	return fieldMatchesRegexByStringerValOrString(uUID5Regex, fl)
+	return isUUIDString(fl, lowerHex, "5", "89ab")
 }
 
 // isUUID7 is the validation function for validating if the field's value is a valid v7 UUID.
 func isUUID7(fl FieldLevel) bool {
-	return fieldMatchesRegexByStringerValOrString(uUID7Regex, fl)
+	return isUUIDString(fl, lowerHex, "7", "89ab")
 }
 
 // isUUID4 is the validation function for validating if the field's value is a valid v4 UUID.
 func isUUID4(fl FieldLevel) bool {
-	return fieldMatchesRegexByStringerValOrString(uUID4Regex, fl)
+	return isUUIDString(fl, lowerHex, "4", "89ab")
 }
 
 // isUUID3 is the validation function for validating if the field's value is a valid v3 UUID.
 func isUUID3(fl FieldLevel) bool {
-	return fieldMatchesRegexByStringerValOrString(uUID3Regex, fl)
+	return isUUIDString(fl, lowerHex, "3", lowerHex)
 }
 
 // isUUID is the validation function for validating if the field's value is a valid UUID of any version.
 func isUUID(fl FieldLevel) bool {
-	return fieldMatchesRegexByStringerValOrString(uUIDRegex, fl)
+	return isUUIDString(fl, anyHex, anyHex, anyHex)
 }
 
 // isUUID5RFC4122 is the validation function for validating if the field's value is a valid RFC4122 v5 UUID.
 func isUUID5RFC4122(fl FieldLevel) bool {
-	return fieldMatchesRegexByStringerValOrString(uUID5RFC4122Regex, fl)
+	return isUUIDString(fl, anyHex, "5", "89abAB")
 }
 
 // isUUID4RFC4122 is the validation function for validating if the field's value is a valid RFC4122 v4 UUID.
 func isUUID4RFC4122(fl FieldLevel) bool {
-	return fieldMatchesRegexByStringerValOrString(uUID4RFC4122Regex, fl)
+	return isUUIDString(fl, anyHex, "4", "89abAB")
 }
 
 // isUUID3RFC4122 is the validation function for validating if the field's value is a valid RFC4122 v3 UUID.
 func isUUID3RFC4122(fl FieldLevel) bool {
-	return fieldMatchesRegexByStringerValOrString(uUID3RFC4122Regex, fl)
+	return isUUIDString(fl, anyHex, "3", anyHex)
 }
 
 // isUUIDRFC4122 is the validation function for validating if the field's value is a valid RFC4122 UUID of any version.
 func isUUIDRFC4122(fl FieldLevel) bool {
-	return fieldMatchesRegexByStringerValOrString(uUIDRFC4122Regex, fl)
+	return isUUIDString(fl, anyHex, anyHex, anyHex)
 }
 
 // isULID is the validation function for validating if the field's value is a valid ULID.
 func isULID(fl FieldLevel) bool {
-	return fieldMatchesRegexByStringerValOrString(uLIDRegex, fl)
+	s := stringerValOrString(fl)
+	return len(s) == 26 && s[0] <= '7' && strings.TrimLeft(s, crockford) == ""
 }
 
 // isMD4 is the validation function for validating if the field's value is a valid MD4.
 func isMD4(fl FieldLevel) bool {
-	return md4Regex().MatchString(fl.Field().String())
+	return isLowerHex(fl, 32)
 }
 
 // isMD5 is the validation function for validating if the field's value is a valid MD5.
 func isMD5(fl FieldLevel) bool {
-	return md5Regex().MatchString(fl.Field().String())
+	return isLowerHex(fl, 32)
 }
 
 // isSHA256 is the validation function for validating if the field's value is a valid SHA256.
 func isSHA256(fl FieldLevel) bool {
-	return sha256Regex().MatchString(fl.Field().String())
+	return isLowerHex(fl, 64)
 }
 
 // isSHA384 is the validation function for validating if the field's value is a valid SHA384.
 func isSHA384(fl FieldLevel) bool {
-	return sha384Regex().MatchString(fl.Field().String())
+	return isLowerHex(fl, 96)
 }
 
 // isSHA512 is the validation function for validating if the field's value is a valid SHA512.
 func isSHA512(fl FieldLevel) bool {
-	return sha512Regex().MatchString(fl.Field().String())
+	return isLowerHex(fl, 128)
 }
 
 // isRIPEMD128 is the validation function for validating if the field's value is a valid PIPEMD128.
 func isRIPEMD128(fl FieldLevel) bool {
-	return ripemd128Regex().MatchString(fl.Field().String())
+	return isLowerHex(fl, 32)
 }
 
 // isRIPEMD160 is the validation function for validating if the field's value is a valid PIPEMD160.
 func isRIPEMD160(fl FieldLevel) bool {
-	return ripemd160Regex().MatchString(fl.Field().String())
+	return isLowerHex(fl, 40)
 }
 
 // isTIGER128 is the validation function for validating if the field's value is a valid TIGER128.
 func isTIGER128(fl FieldLevel) bool {
-	return tiger128Regex().MatchString(fl.Field().String())
+	return isLowerHex(fl, 32)
 }
 
 // isTIGER160 is the validation function for validating if the field's value is a valid TIGER160.
 func isTIGER160(fl FieldLevel) bool {
-	return tiger160Regex().MatchString(fl.Field().String())
+	return isLowerHex(fl, 40)
 }
 
 // isTIGER192 is the validation function for validating if the field's value is a valid isTIGER192.
 func isTIGER192(fl FieldLevel) bool {
-	return tiger192Regex().MatchString(fl.Field().String())
+	return isLowerHex(fl, 48)
 }
 
 // isISBN is the validation function for validating if the field's value is a valid v10 or v13 ISBN.
@@ -909,14 +910,14 @@ func isISSN(fl FieldLevel) bool {
 func isEthereumAddress(fl FieldLevel) bool {
 	address := fl.Field().String()
 
-	return ethAddressRegex().MatchString(address)
+	return len(address) == 42 && address[:2] == "0x" && strings.TrimLeft(address[2:], anyHex) == ""
 }
 
 // isEthereumAddressChecksum is the validation function for validating if the field's value is a valid checksummed Ethereum address.
 func isEthereumAddressChecksum(fl FieldLevel) bool {
 	address := fl.Field().String()
 
-	if !ethAddressRegex().MatchString(address) {
+	if !isEthereumAddress(fl) {
 		return false
 	}
 	// Checksum validation. Reference: https://github.com/ethereum/EIPs/blob/master/EIPS/eip-55.md
@@ -2016,7 +2017,8 @@ func isFilePath(fl FieldLevel) bool {
 
 // isE164 is the validation function for validating if the current field's value is a valid e.164 formatted phone number.
 func isE164(fl FieldLevel) bool {
-	return e164Regex().MatchString(fl.Field().String())
+	s := strings.TrimPrefix(fl.Field().String(), "+")
+	return len(s) >= 8 && len(s) <= 15 && s[0] != '0' && allBytesBetween(s, '0', '9')
 }
 
 // isEmail is the validation function for validating if the current field's value is a valid email address.
@@ -3641,8 +3643,7 @@ func digitsHaveLuhnChecksum(digits []string) bool {
 
 // isMongoDBObjectId is the validation function for validating if the current field's value is valid MongoDB ObjectID
 func isMongoDBObjectId(fl FieldLevel) bool {
-	val := fl.Field().String()
-	return mongodbIdRegex().MatchString(val)
+	return isLowerHex(fl, 24)
 }
 
 // isMongoDBConnectionString is the validation function for validating if the current field's value is valid MongoDB Connection String

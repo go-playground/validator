@@ -3,7 +3,6 @@ package validator
 import (
 	"fmt"
 	"reflect"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -325,18 +324,41 @@ func panicIf(err error) {
 	}
 }
 
-// Checks if field value matches regex. If fl.Field can be cast to Stringer, it uses the Stringer interfaces
+// stringerValOrString returns the text to check. If fl.Field can be cast to Stringer, it uses the Stringer interfaces
 // String() return value. Otherwise, it uses fl.Field's String() value.
-func fieldMatchesRegexByStringerValOrString(regexFn func() *regexp.Regexp, fl FieldLevel) bool {
-	regex := regexFn()
-	switch fl.Field().Kind() {
-	case reflect.String:
-		return regex.MatchString(fl.Field().String())
-	default:
+func stringerValOrString(fl FieldLevel) string {
+	if fl.Field().Kind() != reflect.String {
 		if stringer, ok := getValue(fl.Field()).(fmt.Stringer); ok {
-			return regex.MatchString(stringer.String())
-		} else {
-			return regex.MatchString(fl.Field().String())
+			return stringer.String()
 		}
 	}
+	return fl.Field().String()
+}
+
+const (
+	lowerHex  = "0123456789abcdef"
+	anyHex    = lowerHex + "ABCDEF"
+	crockford = "0123456789" + "ABCDEFGHJKMNPQRSTVWXYZ" + "abcdefghjkmnpqrstvwxyz"
+)
+
+func isLowerHex(fl FieldLevel, length int) bool {
+	s := fl.Field().String()
+	return len(s) == length && strings.TrimLeft(s, lowerHex) == ""
+}
+
+// isUUIDString checks for a UUID made of digits, with its version and variant digits in the given sets.
+func isUUIDString(fl FieldLevel, digits, version, variant string) bool {
+	s := stringerValOrString(fl)
+	return len(s) == 36 && s[8] == '-' && s[13] == '-' && s[18] == '-' && s[23] == '-' &&
+		strings.Contains(version, s[14:15]) && strings.Contains(variant, s[19:20]) &&
+		strings.Count(s, "-") == 4 && strings.TrimLeft(s, digits+"-") == ""
+}
+
+func allBytesBetween(s string, lo, hi byte) bool {
+	for i := range len(s) {
+		if s[i] < lo || s[i] > hi {
+			return false
+		}
+	}
+	return true
 }
