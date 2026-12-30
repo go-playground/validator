@@ -170,7 +170,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 					t, err = ut.T("len-items", fe.Field(), c)
 
 				default:
-					t, err = ut.T("len-number", fe.Field(), ut.FmtNumber(f64, digits))
+					t, err = ut.T("len-number", fe.Field(), formatNumber(ut, fe.Param(), f64, digits))
 				}
 
 			END:
@@ -279,7 +279,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 						goto END
 					}
 
-					t, err = ut.T("min-number", fe.Field(), ut.FmtNumber(f64, digits))
+					t, err = ut.T("min-number", fe.Field(), formatNumber(ut, fe.Param(), f64, digits))
 				}
 
 			END:
@@ -388,7 +388,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 						goto END
 					}
 
-					t, err = ut.T("max-number", fe.Field(), ut.FmtNumber(f64, digits))
+					t, err = ut.T("max-number", fe.Field(), formatNumber(ut, fe.Param(), f64, digits))
 				}
 
 			END:
@@ -533,7 +533,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 						goto END
 					}
 
-					t, err = ut.T("lt-number", fe.Field(), ut.FmtNumber(f64, digits))
+					t, err = ut.T("lt-number", fe.Field(), formatNumber(ut, fe.Param(), f64, digits))
 				}
 
 			END:
@@ -650,7 +650,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 						goto END
 					}
 
-					t, err = ut.T("lte-number", fe.Field(), ut.FmtNumber(f64, digits))
+					t, err = ut.T("lte-number", fe.Field(), formatNumber(ut, fe.Param(), f64, digits))
 				}
 
 			END:
@@ -767,7 +767,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 						goto END
 					}
 
-					t, err = ut.T("gt-number", fe.Field(), ut.FmtNumber(f64, digits))
+					t, err = ut.T("gt-number", fe.Field(), formatNumber(ut, fe.Param(), f64, digits))
 				}
 
 			END:
@@ -884,7 +884,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 						goto END
 					}
 
-					t, err = ut.T("gte-number", fe.Field(), ut.FmtNumber(f64, digits))
+					t, err = ut.T("gte-number", fe.Field(), formatNumber(ut, fe.Param(), f64, digits))
 				}
 
 			END:
@@ -1609,6 +1609,14 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 	}
 
 	return
+}
+
+func formatNumber(trans ut.Translator, param string, value float64, digits uint64) string {
+	// Counting decimal places in an exponent literal can round a nonzero limit to zero.
+	if strings.ContainsAny(param, "eE") {
+		return param
+	}
+	return trans.FmtNumber(value, digits)
 }
 
 func registrationFunc(tag string, translation string, override bool) validator.RegisterTranslationsFunc {
