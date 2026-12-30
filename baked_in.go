@@ -2053,6 +2053,55 @@ func isRGB(fl FieldLevel) bool {
 	return rgbRegex().MatchString(fl.Field().String())
 }
 
+// Classes of ASCII bytes for hasOnly.
+const (
+	asciiAlpha = 1 << iota // a-z, A-Z
+	asciiDigit             // 0-9
+	asciiSpace             // ' '
+	asciiHex               // 0-9, a-f, A-F
+)
+
+var asciiClasses = func() (t [256]uint8) {
+	for c := 'a'; c <= 'z'; c++ {
+		t[c] |= asciiAlpha
+		t[c-'a'+'A'] |= asciiAlpha
+	}
+	for c := '0'; c <= '9'; c++ {
+		t[c] |= asciiDigit | asciiHex
+	}
+	for c := 'a'; c <= 'f'; c++ {
+		t[c] |= asciiHex
+		t[c-'a'+'A'] |= asciiHex
+	}
+	t[' '] |= asciiSpace
+	return t
+}()
+
+// hasOnly reports whether s is not empty and each byte of s is in one of the
+// given ASCII classes.
+func hasOnly(s string, classes uint8) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if asciiClasses[s[i]]&classes == 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// isNumericString reports whether s matches ^[-+]?[0-9]+(?:\.[0-9]+)?$.
+func isNumericString(s string) bool {
+	if s != "" && (s[0] == '-' || s[0] == '+') {
+		s = s[1:]
+	}
+	if i := strings.IndexByte(s, '.'); i >= 0 {
+		return hasOnly(s[:i], asciiDigit) && hasOnly(s[i+1:], asciiDigit)
+	}
+	return hasOnly(s, asciiDigit)
+}
+
 // isHEXColor is the validation function for validating if the current field's value is a valid HEX color.
 func isHEXColor(fl FieldLevel) bool {
 	return hexColorRegex().MatchString(fl.Field().String())
@@ -2060,7 +2109,11 @@ func isHEXColor(fl FieldLevel) bool {
 
 // isHexadecimal is the validation function for validating if the current field's value is a valid hexadecimal.
 func isHexadecimal(fl FieldLevel) bool {
-	return hexadecimalRegex().MatchString(fl.Field().String())
+	s := fl.Field().String()
+	if len(s) > 2 && s[0] == '0' && (s[1] == 'x' || s[1] == 'X') {
+		s = s[2:]
+	}
+	return hasOnly(s, asciiHex)
 }
 
 // isNumber is the validation function for validating if the current field's value is a valid number.
@@ -2069,7 +2122,7 @@ func isNumber(fl FieldLevel) bool {
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64, reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr, reflect.Float32, reflect.Float64:
 		return true
 	default:
-		return numberRegex().MatchString(fl.Field().String())
+		return hasOnly(fl.Field().String(), asciiDigit)
 	}
 }
 
@@ -2079,18 +2132,18 @@ func isNumeric(fl FieldLevel) bool {
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64, reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr, reflect.Float32, reflect.Float64:
 		return true
 	default:
-		return numericRegex().MatchString(fl.Field().String())
+		return isNumericString(fl.Field().String())
 	}
 }
 
 // isAlphanum is the validation function for validating if the current field's value is a valid alphanumeric value.
 func isAlphanum(fl FieldLevel) bool {
-	return alphaNumericRegex().MatchString(fl.Field().String())
+	return hasOnly(fl.Field().String(), asciiAlpha|asciiDigit)
 }
 
 // isAlpha is the validation function for validating if the current field's value is a valid alpha value.
 func isAlpha(fl FieldLevel) bool {
-	return alphaRegex().MatchString(fl.Field().String())
+	return hasOnly(fl.Field().String(), asciiAlpha)
 }
 
 // isAlphanumUnicode is the validation function for validating if the current field's value is a valid alphanumeric unicode value.
@@ -2100,12 +2153,12 @@ func isAlphanumUnicode(fl FieldLevel) bool {
 
 // isAlphaSpace is the validation function for validating if the current field's value is a valid alpha value with spaces.
 func isAlphaSpace(fl FieldLevel) bool {
-	return alphaSpaceRegex().MatchString(fl.Field().String())
+	return hasOnly(fl.Field().String(), asciiAlpha|asciiSpace)
 }
 
 // isAlphaNumericSpace is the validation function for validating if the current field's value is a valid alphanumeric value with spaces.
 func isAlphaNumericSpace(fl FieldLevel) bool {
-	return alphanNumericSpaceRegex().MatchString(fl.Field().String())
+	return hasOnly(fl.Field().String(), asciiAlpha|asciiDigit|asciiSpace)
 }
 
 // isAlphaUnicode is the validation function for validating if the current field's value is a valid alpha unicode value.
