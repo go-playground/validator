@@ -432,6 +432,10 @@ func (v *Validate) StructFilteredCtx(ctx context.Context, s interface{}, fn Filt
 // Fields may be provided in a namespaced fashion relative to the struct provided
 // eg. NestedStruct.Field or NestedArrayField[0].Struct.Name
 //
+// Fields that don't match anything in the struct are ignored and no error is
+// returned for them, so a mistyped path means that field is not validated.
+// Paths must be well-formed, eg. every '[' needs a closing ']'.
+//
 // It returns InvalidValidationError for bad values passed in and nil or ValidationErrors as error otherwise.
 // You will need to assert the error if it's not nil eg. err.(validator.ValidationErrors) to access the array of errors.
 func (v *Validate) StructPartial(s interface{}, fields ...string) error {
@@ -442,6 +446,10 @@ func (v *Validate) StructPartial(s interface{}, fields ...string) error {
 // validation information via context.Context
 // Fields may be provided in a namespaced fashion relative to the struct provided
 // eg. NestedStruct.Field or NestedArrayField[0].Struct.Name
+//
+// Fields that don't match anything in the struct are ignored and no error is
+// returned for them, so a mistyped path means that field is not validated.
+// Paths must be well-formed, eg. every '[' needs a closing ']'.
 //
 // It returns InvalidValidationError for bad values passed in and nil or ValidationErrors as error otherwise.
 // You will need to assert the error if it's not nil eg. err.(validator.ValidationErrors) to access the array of errors.
@@ -469,7 +477,7 @@ func (v *Validate) StructPartialCtx(ctx context.Context, s interface{}, fields .
 	name := typ.Name()
 
 	for _, k := range fields {
-		flds := strings.Split(k, namespaceSeparator)
+		flds := splitNamespace(k)
 		if len(flds) > 0 {
 			vd.misc = append(vd.misc[0:0], name...)
 			// Don't append empty name for unnamed structs
@@ -486,6 +494,9 @@ func (v *Validate) StructPartialCtx(ctx context.Context, s interface{}, fields .
 						vd.includeExclude[string(vd.misc)] = struct{}{}
 
 						idx2 := strings.Index(s, rightBracket)
+						if idx2 == -1 {
+							break // unclosed bracket, nothing left to match
+						}
 						idx2++
 						vd.misc = append(vd.misc, s[idx:idx2]...)
 						vd.includeExclude[string(vd.misc)] = struct{}{}

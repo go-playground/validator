@@ -1130,6 +1130,73 @@ func TestStructPartial(t *testing.T) {
 	AssertError(t, errs, "TestStruct.String", "TestStruct.String", "String", "String", "required")
 }
 
+func TestStructPartialMapKeyWithDot(t *testing.T) {
+	validate := New()
+
+	type Server struct {
+		Name string `validate:"required"`
+		Port int    `validate:"required"`
+	}
+
+	type Cluster struct {
+		Servers map[string]Server              `validate:"dive"`
+		Regions map[string][]map[string]Server `validate:"dive,dive,dive"`
+	}
+
+	cluster := Cluster{
+		Servers: map[string]Server{"web": {}, "db.example.com": {}},
+		Regions: map[string][]map[string]Server{"eu.west": {{"db.example.com": {}}}},
+	}
+
+	errs := validate.StructPartial(cluster, "Servers[db.example.com].Name")
+	Equal(t, len(errs.(ValidationErrors)), 1)
+	AssertError(t, errs, "Cluster.Servers[db.example.com].Name", "Cluster.Servers[db.example.com].Name", "Name", "Name", "required")
+
+	errs = validate.StructPartial(cluster, "Regions[eu.west][0][db.example.com].Name")
+	Equal(t, len(errs.(ValidationErrors)), 1)
+	AssertError(t, errs, "Cluster.Regions[eu.west][0][db.example.com].Name", "Cluster.Regions[eu.west][0][db.example.com].Name", "Name", "Name", "required")
+
+	cluster.Servers["db.example.com"] = Server{Name: "db"}
+	errs = validate.StructPartial(cluster, "Servers[db.example.com].Name")
+	Equal(t, errs, nil)
+
+	// an unclosed bracket must neither panic nor loop forever
+	errs = validate.StructPartial(cluster, "Regions[eu.west][0")
+	Equal(t, errs, nil)
+}
+
+func TestStructPartialIgnoresUnmatchedFields(t *testing.T) {
+	type Server struct {
+		Name string `validate:"required"`
+	}
+
+	type Cluster struct {
+		Name    string            `validate:"required"`
+		Servers map[string]Server `validate:"dive"`
+	}
+
+	validate := New()
+	cluster := Cluster{Servers: map[string]Server{"web": {}}}
+
+	for _, field := range []string{
+		"Nope",
+		"Servrs[web].Name",
+		"Servers[nope].Name",
+		"Servers[web].Nope",
+		"Servers[web",
+	} {
+		t.Run(field, func(t *testing.T) {
+			Equal(t, validate.StructPartial(cluster, field), nil)
+
+			// other fields passed alongside it are still validated
+			errs := validate.StructPartial(cluster, field, "Name")
+			NotEqual(t, errs, nil)
+			Equal(t, len(errs.(ValidationErrors)), 1)
+			AssertError(t, errs, "Cluster.Name", "Cluster.Name", "Name", "Name", "required")
+		})
+	}
+}
+
 func TestCrossStructLteFieldValidation(t *testing.T) {
 	var errs error
 	validate := New()
