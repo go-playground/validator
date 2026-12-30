@@ -93,6 +93,10 @@ func TestTranslations(t *testing.T) {
 		Base64            string            `validate:"base64"`
 		Contains          string            `validate:"contains=purpose"`
 		ContainsAny       string            `validate:"containsany=!@#$"`
+		StartsWith        string            `validate:"startswith=foo"`
+		EndsWith          string            `validate:"endswith=bar"`
+		StartsNotWith     string            `validate:"startsnotwith=foo"`
+		EndsNotWith       string            `validate:"endsnotwith=bar"`
 		Excludes          string            `validate:"excludes=text"`
 		ExcludesAll       string            `validate:"excludesall=!@#$"`
 		ExcludesRune      string            `validate:"excludesrune=☻"`
@@ -178,6 +182,9 @@ func TestTranslations(t *testing.T) {
 
 	test.LtCSFieldString = "1234"
 	test.LteCSFieldString = "1234"
+
+	test.StartsNotWith = "foo-value"
+	test.EndsNotWith = "value-bar"
 
 	test.AlphaString = "abc3"
 	test.AlphanumString = "abc3!"
@@ -361,6 +368,22 @@ func TestTranslations(t *testing.T) {
 		{
 			ns:       "Test.Contains",
 			expected: "Contains phải chứa chuỗi 'purpose'",
+		},
+		{
+			ns:       "Test.StartsWith",
+			expected: "StartsWith phải bắt đầu bằng 'foo'",
+		},
+		{
+			ns:       "Test.EndsWith",
+			expected: "EndsWith phải kết thúc bằng 'bar'",
+		},
+		{
+			ns:       "Test.StartsNotWith",
+			expected: "StartsNotWith không được bắt đầu bằng 'foo'",
+		},
+		{
+			ns:       "Test.EndsNotWith",
+			expected: "EndsNotWith không được kết thúc bằng 'bar'",
 		},
 		{
 			ns:       "Test.Base64",
@@ -701,4 +724,24 @@ func TestTranslations(t *testing.T) {
 		NotEqual(t, fe, nil)
 		Equal(t, tt.expected, fe.Translate(trans))
 	}
+}
+
+func TestTranslationFallbacks(t *testing.T) {
+	vie := vietnamese.New()
+	uni := ut.New(vie, vie)
+	trans, _ := uni.GetTranslator("vi")
+
+	validate := validator.New()
+	Equal(t, RegisterDefaultTranslations(validate, trans), nil)
+
+	// Registering again on the same translator must report the duplicate key.
+	NotEqual(t, RegisterDefaultTranslations(validate, trans), nil)
+
+	errs := validate.Var("", "startswith=foo").(validator.ValidationErrors)
+	fe := errs[0]
+
+	// A translator that has no messages registered falls back to the default error text.
+	empty := ut.New(vietnamese.New()).GetFallback()
+	Equal(t, translateFunc(empty, fe), fe.(error).Error())
+	Equal(t, translateFuncWithParam(empty, fe), fe.(error).Error())
 }
