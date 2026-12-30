@@ -9766,6 +9766,38 @@ func TestOrTagWithNilValidation(t *testing.T) {
 		Equal(t, len(errs.(ValidationErrors)), 1)
 		AssertError(t, errs, "DTO.Chained", "DTO.Chained", "Chained", "Chained", "min")
 	})
+
+	t.Run("tags after an OR that passed on nil", func(t *testing.T) {
+		validate := New()
+
+		type DTO struct {
+			Phone        string
+			NilLast      *string   `validate:"email|required_without=Phone,max=100"`
+			NilFirst     *string   `validate:"required_without=Phone|email,max=100"`
+			Any          any       `validate:"email|required_without=Phone,max=100"`
+			Dive         *[]string `validate:"min=1|required_without=Phone,dive,email"`
+			Omitempty    *string   `validate:"email|required_without=Phone,omitempty,max=100"`
+			Omitnil      *string   `validate:"email|required_without=Phone,omitnil,max=100"`
+			IsDefault    *string   `validate:"email|required_without=Phone,isdefault"`
+			NilCheckable *string   `validate:"email|required_without=Phone,required_if=Phone 456"`
+		}
+
+		// Nil passes the OR, then fails on the next tag that can't run on nil, as it
+		// does for a plain `max=100`. omitempty and omitnil stop before that tag.
+		errs := validate.Struct(DTO{Phone: "123"})
+		NotEqual(t, errs, nil)
+		Equal(t, len(errs.(ValidationErrors)), 4)
+		AssertError(t, errs, "DTO.NilLast", "DTO.NilLast", "NilLast", "NilLast", "max")
+		AssertError(t, errs, "DTO.NilFirst", "DTO.NilFirst", "NilFirst", "NilFirst", "max")
+		AssertError(t, errs, "DTO.Any", "DTO.Any", "Any", "Any", "max")
+		AssertError(t, errs, "DTO.Dive", "DTO.Dive", "Dive", "Dive", "dive")
+
+		// Nil-checkable tags after the OR still run.
+		errs = validate.Struct(DTO{Phone: "456"})
+		NotEqual(t, errs, nil)
+		Equal(t, len(errs.(ValidationErrors)), 5)
+		AssertError(t, errs, "DTO.NilCheckable", "DTO.NilCheckable", "NilCheckable", "NilCheckable", "required_if")
+	})
 }
 
 func TestCmyk(t *testing.T) {
