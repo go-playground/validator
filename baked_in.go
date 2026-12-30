@@ -157,6 +157,8 @@ var (
 		"excludes":                      excludes,
 		"excludesall":                   excludesAll,
 		"excludesrune":                  excludesRune,
+		"excludesfirst":                 excludesFirst,
+		"excludeslast":                  excludesLast,
 		"startswith":                    startsWith,
 		"endswith":                      endsWith,
 		"startsnotwith":                 startsNotWith,
@@ -1079,6 +1081,16 @@ func isBitcoinBech32Address(fl FieldLevel) bool {
 // excludesRune is the validation function for validating that the field's value does not contain the rune specified within the param.
 func excludesRune(fl FieldLevel) bool {
 	return !containsRune(fl)
+}
+
+func excludesFirst(fl FieldLevel) bool {
+	r, size := utf8.DecodeRuneInString(fl.Field().String())
+	return size == 0 || !strings.ContainsRune(fl.Param(), r)
+}
+
+func excludesLast(fl FieldLevel) bool {
+	r, size := utf8.DecodeLastRuneInString(fl.Field().String())
+	return size == 0 || !strings.ContainsRune(fl.Param(), r)
 }
 
 // excludesAll is the validation function for validating that the field's value does not contain any of the characters specified within the param.

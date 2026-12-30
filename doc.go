@@ -1156,6 +1156,18 @@ This validates that a string value does not contain the supplied rune value.
 
 	Usage: excludesrune=@
 
+# Excludes First / Last
+
+These tags reject a string if its first or last Unicode code point is in
+the supplied set. An empty string passes both checks. Use required to
+reject empty strings.
+
+	Usage: excludesfirst=0123456789
+	Usage: excludeslast=.!?
+
+Unlike startsnotwith and endsnotwith, each character in the parameter
+is checked separately.
+
 # Starts With
 
 This validates that a string value starts with the supplied string value
