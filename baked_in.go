@@ -2218,11 +2218,11 @@ func requireCheckFieldValue(
 	case reflect.Bool:
 		return field.Bool() == (value == "true")
 
-	case reflect.Ptr:
+	case reflect.Ptr, reflect.Interface:
 		if field.IsNil() {
 			return value == "nil"
 		}
-		// Handle non-nil pointers
+		// Handle non-nil pointers and interfaces
 		return requireCheckFieldValue(fl, param, value, defaultNotFoundValue)
 	}
 
