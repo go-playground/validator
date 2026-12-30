@@ -168,6 +168,11 @@ func TestTranslations(t *testing.T) {
 		IPAddrv6              string            `validate:"ip6_addr"`
 		UinxAddr              string            `validate:"unix_addr"` // can't fail from within Go's net package currently, but maybe in the future
 		MAC                   string            `validate:"mac"`
+		Hostname              string            `validate:"hostname"`
+		HostnameRFC1123       string            `validate:"hostname_rfc1123"`
+		HostnameLabel         string            `validate:"hostname_label"`
+		HostnamePort          string            `validate:"hostname_port"`
+		Port                  int               `validate:"port"`
 		FQDN                  string            `validate:"fqdn"`
 		IsColor               string            `validate:"iscolor"`
 		StrPtrMinLen          *string           `validate:"min=10"`
@@ -294,6 +299,26 @@ func TestTranslations(t *testing.T) {
 		{
 			ns:       "Test.MAC",
 			expected: "MAC must contain a valid MAC address",
+		},
+		{
+			ns:       "Test.Hostname",
+			expected: "Hostname must be a valid hostname",
+		},
+		{
+			ns:       "Test.HostnameRFC1123",
+			expected: "HostnameRFC1123 must be a valid RFC 1123 hostname",
+		},
+		{
+			ns:       "Test.HostnameLabel",
+			expected: "HostnameLabel must be a valid hostname label",
+		},
+		{
+			ns:       "Test.HostnamePort",
+			expected: "HostnamePort must be a valid hostname and port",
+		},
+		{
+			ns:       "Test.Port",
+			expected: "Port must be a port number between 1 and 65535",
 		},
 		{
 			ns:       "Test.FQDN",

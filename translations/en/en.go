@@ -1461,6 +1461,31 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 			override:    false,
 		},
 		{
+			tag:         "hostname",
+			translation: "{0} must be a valid hostname",
+			override:    false,
+		},
+		{
+			tag:         "hostname_rfc1123",
+			translation: "{0} must be a valid RFC 1123 hostname",
+			override:    false,
+		},
+		{
+			tag:         "hostname_label",
+			translation: "{0} must be a valid hostname label",
+			override:    false,
+		},
+		{
+			tag:         "hostname_port",
+			translation: "{0} must be a valid hostname and port",
+			override:    false,
+		},
+		{
+			tag:         "port",
+			translation: "{0} must be a port number between 1 and 65535",
+			override:    false,
+		},
+		{
 			tag:         "fqdn",
 			translation: "{0} must be a valid FQDN",
 			override:    false,
