@@ -1185,8 +1185,8 @@ func isNeField(fl FieldLevel) bool {
 		fieldType := field.Type()
 
 		if fieldType.ConvertibleTo(timeType) && currentField.Type().ConvertibleTo(timeType) {
-			t := getValue(currentField.Convert(timeType)).(time.Time)
-			fieldTime := getValue(field.Convert(timeType)).(time.Time)
+			t := timeValue(currentField)
+			fieldTime := timeValue(field)
 
 			return !fieldTime.Equal(t)
 		}
@@ -1240,8 +1240,8 @@ func isLteCrossStructField(fl FieldLevel) bool {
 		fieldType := field.Type()
 
 		if fieldType.ConvertibleTo(timeType) && topField.Type().ConvertibleTo(timeType) {
-			fieldTime := getValue(field.Convert(timeType)).(time.Time)
-			topTime := getValue(topField.Convert(timeType)).(time.Time)
+			fieldTime := timeValue(field)
+			topTime := timeValue(topField)
 
 			return fieldTime.Before(topTime) || fieldTime.Equal(topTime)
 		}
@@ -1285,8 +1285,8 @@ func isLtCrossStructField(fl FieldLevel) bool {
 		fieldType := field.Type()
 
 		if fieldType.ConvertibleTo(timeType) && topField.Type().ConvertibleTo(timeType) {
-			fieldTime := getValue(field.Convert(timeType)).(time.Time)
-			topTime := getValue(topField.Convert(timeType)).(time.Time)
+			fieldTime := timeValue(field)
+			topTime := timeValue(topField)
 
 			return fieldTime.Before(topTime)
 		}
@@ -1329,8 +1329,8 @@ func isGteCrossStructField(fl FieldLevel) bool {
 		fieldType := field.Type()
 
 		if fieldType.ConvertibleTo(timeType) && topField.Type().ConvertibleTo(timeType) {
-			fieldTime := getValue(field.Convert(timeType)).(time.Time)
-			topTime := getValue(topField.Convert(timeType)).(time.Time)
+			fieldTime := timeValue(field)
+			topTime := timeValue(topField)
 
 			return fieldTime.After(topTime) || fieldTime.Equal(topTime)
 		}
@@ -1373,8 +1373,8 @@ func isGtCrossStructField(fl FieldLevel) bool {
 		fieldType := field.Type()
 
 		if fieldType.ConvertibleTo(timeType) && topField.Type().ConvertibleTo(timeType) {
-			fieldTime := getValue(field.Convert(timeType)).(time.Time)
-			topTime := getValue(topField.Convert(timeType)).(time.Time)
+			fieldTime := timeValue(field)
+			topTime := timeValue(topField)
 
 			return fieldTime.After(topTime)
 		}
@@ -1420,8 +1420,8 @@ func isNeCrossStructField(fl FieldLevel) bool {
 		fieldType := field.Type()
 
 		if fieldType.ConvertibleTo(timeType) && topField.Type().ConvertibleTo(timeType) {
-			t := getValue(field.Convert(timeType)).(time.Time)
-			fieldTime := getValue(topField.Convert(timeType)).(time.Time)
+			t := timeValue(field)
+			fieldTime := timeValue(topField)
 
 			return !fieldTime.Equal(t)
 		}
@@ -1467,8 +1467,8 @@ func isEqCrossStructField(fl FieldLevel) bool {
 		fieldType := field.Type()
 
 		if fieldType.ConvertibleTo(timeType) && topField.Type().ConvertibleTo(timeType) {
-			t := getValue(field.Convert(timeType)).(time.Time)
-			fieldTime := getValue(topField.Convert(timeType)).(time.Time)
+			t := timeValue(field)
+			fieldTime := timeValue(topField)
 
 			return fieldTime.Equal(t)
 		}
@@ -1514,8 +1514,8 @@ func isEqField(fl FieldLevel) bool {
 		fieldType := field.Type()
 
 		if fieldType.ConvertibleTo(timeType) && currentField.Type().ConvertibleTo(timeType) {
-			t := getValue(currentField.Convert(timeType)).(time.Time)
-			fieldTime := getValue(field.Convert(timeType)).(time.Time)
+			t := timeValue(currentField)
+			fieldTime := timeValue(field)
 
 			return fieldTime.Equal(t)
 		}
@@ -2441,8 +2441,8 @@ func isGteField(fl FieldLevel) bool {
 		fieldType := field.Type()
 
 		if fieldType.ConvertibleTo(timeType) && currentField.Type().ConvertibleTo(timeType) {
-			t := getValue(currentField.Convert(timeType)).(time.Time)
-			fieldTime := getValue(field.Convert(timeType)).(time.Time)
+			t := timeValue(currentField)
+			fieldTime := timeValue(field)
 
 			return fieldTime.After(t) || fieldTime.Equal(t)
 		}
@@ -2485,8 +2485,8 @@ func isGtField(fl FieldLevel) bool {
 		fieldType := field.Type()
 
 		if fieldType.ConvertibleTo(timeType) && currentField.Type().ConvertibleTo(timeType) {
-			t := getValue(currentField.Convert(timeType)).(time.Time)
-			fieldTime := getValue(field.Convert(timeType)).(time.Time)
+			t := timeValue(currentField)
+			fieldTime := timeValue(field)
 
 			return fieldTime.After(t)
 		}
@@ -2541,7 +2541,7 @@ func isGte(fl FieldLevel) bool {
 
 		if field.Type().ConvertibleTo(timeType) {
 			now := time.Now().UTC()
-			t := getValue(field.Convert(timeType)).(time.Time)
+			t := timeValue(field)
 
 			return t.After(now) || t.Equal(now)
 		}
@@ -2589,7 +2589,7 @@ func isGt(fl FieldLevel) bool {
 	case reflect.Struct:
 
 		if field.Type().ConvertibleTo(timeType) {
-			return getValue(field.Convert(timeType)).(time.Time).After(time.Now().UTC())
+			return timeValue(field).After(time.Now().UTC())
 		}
 	}
 
@@ -2669,8 +2669,8 @@ func isLteField(fl FieldLevel) bool {
 		fieldType := field.Type()
 
 		if fieldType.ConvertibleTo(timeType) && currentField.Type().ConvertibleTo(timeType) {
-			t := getValue(currentField.Convert(timeType)).(time.Time)
-			fieldTime := getValue(field.Convert(timeType)).(time.Time)
+			t := timeValue(currentField)
+			fieldTime := timeValue(field)
 
 			return fieldTime.Before(t) || fieldTime.Equal(t)
 		}
@@ -2713,8 +2713,8 @@ func isLtField(fl FieldLevel) bool {
 		fieldType := field.Type()
 
 		if fieldType.ConvertibleTo(timeType) && currentField.Type().ConvertibleTo(timeType) {
-			t := getValue(currentField.Convert(timeType)).(time.Time)
-			fieldTime := getValue(field.Convert(timeType)).(time.Time)
+			t := timeValue(currentField)
+			fieldTime := timeValue(field)
 
 			return fieldTime.Before(t)
 		}
@@ -2769,7 +2769,7 @@ func isLte(fl FieldLevel) bool {
 
 		if field.Type().ConvertibleTo(timeType) {
 			now := time.Now().UTC()
-			t := getValue(field.Convert(timeType)).(time.Time)
+			t := timeValue(field)
 
 			return t.Before(now) || t.Equal(now)
 		}
@@ -2817,7 +2817,7 @@ func isLt(fl FieldLevel) bool {
 	case reflect.Struct:
 
 		if field.Type().ConvertibleTo(timeType) {
-			return getValue(field.Convert(timeType)).(time.Time).Before(time.Now().UTC())
+			return timeValue(field).Before(time.Now().UTC())
 		}
 	}
 
