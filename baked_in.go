@@ -3161,11 +3161,8 @@ func isJSON(fl FieldLevel) bool {
 		val := field.String()
 		return json.Valid([]byte(val))
 	case reflect.Slice:
-		fieldType := field.Type()
-
-		if fieldType.ConvertibleTo(byteSliceType) {
-			b := getValue(field.Convert(byteSliceType)).([]byte)
-			return json.Valid(b)
+		if field.Type().ConvertibleTo(byteSliceType) {
+			return json.Valid(field.Bytes())
 		}
 	}
 
