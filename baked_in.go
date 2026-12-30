@@ -268,8 +268,22 @@ var (
 	}
 )
 
+type paramListKind uint8
+
+const (
+	paramValues paramListKind = iota
+	paramFields
+	paramFieldValuePairs
+)
+
+// The same text can be a field name in required_with and a value in oneof.
+type paramCacheKey struct {
+	text string
+	kind paramListKind
+}
+
 var (
-	oneofValsCache       = map[string][]string{}
+	oneofValsCache       = map[paramCacheKey][]string{}
 	oneofValsCacheRWLock = sync.RWMutex{}
 
 	// BCP47 language tag
@@ -300,17 +314,31 @@ var (
 	}, ""))
 )
 
-func parseOneOfParam2(s string) []string {
+func parseOneOfParam2(s string, kind paramListKind) []string {
+	key := paramCacheKey{s, kind}
 	oneofValsCacheRWLock.RLock()
-	vals, ok := oneofValsCache[s]
+	vals, ok := oneofValsCache[key]
 	oneofValsCacheRWLock.RUnlock()
 	if !ok {
 		oneofValsCacheRWLock.Lock()
 		vals = splitParamsRegex().FindAllString(s, -1)
 		for i := 0; i < len(vals); i++ {
-			vals[i] = strings.ReplaceAll(vals[i], "'", "")
+			v := vals[i]
+			if len(v) >= 2 && v[0] == '\'' && v[len(v)-1] == '\'' {
+				if kind == paramFieldValuePairs && i%2 == 1 {
+					// The field type determines whether 0x27 means an apostrophe or 39.
+					continue
+				}
+				v = v[1 : len(v)-1]
+				if kind == paramValues {
+					v = strings.ReplaceAll(v, "0x27", "'")
+				}
+				vals[i] = v
+			} else {
+				vals[i] = strings.ReplaceAll(v, "'", "")
+			}
 		}
-		oneofValsCache[s] = vals
+		oneofValsCache[key] = vals
 		oneofValsCacheRWLock.Unlock()
 	}
 	return vals
@@ -329,7 +357,7 @@ func isHTML(fl FieldLevel) bool {
 }
 
 func isOneOf(fl FieldLevel) bool {
-	vals := parseOneOfParam2(fl.Param())
+	vals := parseOneOfParam2(fl.Param(), paramValues)
 
 	field := fl.Field()
 
@@ -350,7 +378,7 @@ func isOneOf(fl FieldLevel) bool {
 
 // isOneOfCI is the validation function for validating if the current field's value is one of the provided string values (case insensitive).
 func isOneOfCI(fl FieldLevel) bool {
-	vals := parseOneOfParam2(fl.Param())
+	vals := parseOneOfParam2(fl.Param(), paramValues)
 	field := fl.Field()
 
 	if field.Kind() != reflect.String {
@@ -1607,7 +1635,7 @@ func isPostcodeByIso3166Alpha2(fl FieldLevel) bool {
 // example: `postcode_iso3166_alpha2_field=CountryCode`
 func isPostcodeByIso3166Alpha2Field(fl FieldLevel) bool {
 	field := fl.Field()
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFields)
 
 	if len(params) != 1 {
 		return false
@@ -2193,6 +2221,13 @@ func requireCheckFieldValue(
 		return defaultNotFoundValue
 	}
 
+	if len(value) >= 2 && value[0] == '\'' && value[len(value)-1] == '\'' {
+		value = value[1 : len(value)-1]
+		if kind == reflect.String {
+			value = strings.ReplaceAll(value, "0x27", "'")
+		}
+	}
+
 	switch kind {
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
 		return field.Int() == asInt(value)
@@ -2233,7 +2268,7 @@ func requireCheckFieldValue(
 // requiredIf is the validation function
 // The field under validation must be present and not empty only if all the other specified fields are equal to the value following with the specified field.
 func requiredIf(fl FieldLevel) bool {
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFieldValuePairs)
 	if len(params)%2 != 0 {
 		panic(fmt.Sprintf("Bad param number for required_if %s", fl.FieldName()))
 	}
@@ -2257,7 +2292,7 @@ func requiredIf(fl FieldLevel) bool {
 // excludedIf is the validation function
 // The field under validation must not be present or is empty only if all the other specified fields are equal to the value following with the specified field.
 func excludedIf(fl FieldLevel) bool {
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFieldValuePairs)
 	if len(params)%2 != 0 {
 		panic(fmt.Sprintf("Bad param number for excluded_if %s", fl.FieldName()))
 	}
@@ -2273,7 +2308,7 @@ func excludedIf(fl FieldLevel) bool {
 // requiredUnless is the validation function
 // The field under validation must be present and not empty only unless all the other specified fields are equal to the value following with the specified field.
 func requiredUnless(fl FieldLevel) bool {
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFieldValuePairs)
 	if len(params)%2 != 0 {
 		panic(fmt.Sprintf("Bad param number for required_unless %s", fl.FieldName()))
 	}
@@ -2289,7 +2324,7 @@ func requiredUnless(fl FieldLevel) bool {
 // skipUnless is the validation function
 // The field under validation must be present and not empty only unless all the other specified fields are equal to the value following with the specified field.
 func skipUnless(fl FieldLevel) bool {
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFieldValuePairs)
 	if len(params)%2 != 0 {
 		panic(fmt.Sprintf("Bad param number for skip_unless %s", fl.FieldName()))
 	}
@@ -2304,7 +2339,7 @@ func skipUnless(fl FieldLevel) bool {
 // excludedUnless is the validation function
 // The field under validation must not be present or is empty unless all the other specified fields are equal to the value following with the specified field.
 func excludedUnless(fl FieldLevel) bool {
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFieldValuePairs)
 	if len(params)%2 != 0 {
 		panic(fmt.Sprintf("Bad param number for excluded_unless %s", fl.FieldName()))
 	}
@@ -2320,7 +2355,7 @@ func excludedUnless(fl FieldLevel) bool {
 // excludedWith is the validation function
 // The field under validation must not be present or is empty if any of the other specified fields are present.
 func excludedWith(fl FieldLevel) bool {
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFields)
 	for _, param := range params {
 		if !requireCheckFieldKind(fl, param, true) {
 			return !hasValue(fl)
@@ -2332,7 +2367,7 @@ func excludedWith(fl FieldLevel) bool {
 // requiredWith is the validation function
 // The field under validation must be present and not empty only if any of the other specified fields are present.
 func requiredWith(fl FieldLevel) bool {
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFields)
 	for _, param := range params {
 		if !requireCheckFieldKind(fl, param, true) {
 			return hasValue(fl)
@@ -2344,7 +2379,7 @@ func requiredWith(fl FieldLevel) bool {
 // excludedWithAll is the validation function
 // The field under validation must not be present or is empty if all of the other specified fields are present.
 func excludedWithAll(fl FieldLevel) bool {
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFields)
 	for _, param := range params {
 		if requireCheckFieldKind(fl, param, true) {
 			return true
@@ -2356,7 +2391,7 @@ func excludedWithAll(fl FieldLevel) bool {
 // requiredWithAll is the validation function
 // The field under validation must be present and not empty only if all of the other specified fields are present.
 func requiredWithAll(fl FieldLevel) bool {
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFields)
 	for _, param := range params {
 		if requireCheckFieldKind(fl, param, true) {
 			return true
@@ -2368,7 +2403,7 @@ func requiredWithAll(fl FieldLevel) bool {
 // excludedWithout is the validation function
 // The field under validation must not be present or is empty when any of the other specified fields are not present.
 func excludedWithout(fl FieldLevel) bool {
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFields)
 	for _, param := range params {
 		if requireCheckFieldKind(fl, param, true) {
 			return !hasValue(fl)
@@ -2380,7 +2415,7 @@ func excludedWithout(fl FieldLevel) bool {
 // requiredWithout is the validation function
 // The field under validation must be present and not empty only when any of the other specified fields are not present.
 func requiredWithout(fl FieldLevel) bool {
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFields)
 	for _, param := range params {
 		if requireCheckFieldKind(fl, param, true) {
 			return hasValue(fl)
@@ -2392,7 +2427,7 @@ func requiredWithout(fl FieldLevel) bool {
 // excludedWithoutAll is the validation function
 // The field under validation must not be present or is empty when all of the other specified fields are not present.
 func excludedWithoutAll(fl FieldLevel) bool {
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFields)
 	for _, param := range params {
 		if !requireCheckFieldKind(fl, param, true) {
 			return true
@@ -2404,7 +2439,7 @@ func excludedWithoutAll(fl FieldLevel) bool {
 // requiredWithoutAll is the validation function
 // The field under validation must be present and not empty only when all of the other specified fields are not present.
 func requiredWithoutAll(fl FieldLevel) bool {
-	params := parseOneOfParam2(fl.Param())
+	params := parseOneOfParam2(fl.Param(), paramFields)
 	for _, param := range params {
 		if !requireCheckFieldKind(fl, param, true) {
 			return true

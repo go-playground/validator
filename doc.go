@@ -548,10 +548,14 @@ For strings, ints, and uints, oneof will ensure that the value
 is one of the values in the parameter.  The parameter should be
 a list of values separated by whitespace. Values may be
 strings or numbers. To match strings with spaces in them, include
-the target string between single quotes. Kind of like an 'enum'.
+the target string between single quotes. Within a quoted value, use 0x27
+for a literal single quote. This also works in quoted string comparisons
+such as required_if=Stage 'Churn0x27s Reason'. Field names and unquoted
+values keep the literal text 0x27.
 
 	Usage: oneof=red green
 	       oneof='red green' 'blue yellow'
+	       oneof='Churn0x27s Reason' other
 	       oneof=5 7 9
 
 # One Of Case Insensitive

@@ -6047,6 +6047,70 @@ func TestOneOfValidation(t *testing.T) {
 	}, "Bad field type float64")
 }
 
+func TestQuotedParameterApostrophes(t *testing.T) {
+	validate := New()
+	for _, tc := range []struct {
+		value string
+		tag   string
+		valid bool
+	}{
+		{"Churn's Reason", "oneof='Churn0x27s Reason' other", true},
+		{"other", "oneof='Churn0x27s Reason' other", true},
+		{"Churns Reason", "oneof='Churn0x27s Reason' other", false},
+		{"'quoted'", "oneof='0x27quoted0x27'", true},
+		{"'", "oneof='0x27'", true},
+		{"a',|", "oneof='a0x270x2C0x7C'", true},
+		{"0x27", "oneof=0x27", true},
+		{"0x27", "eq=0x27", true},
+		{"a", "oneof='a''b'", true},
+		{"b", "oneof='a''b'", true},
+		{"", "oneof='' other", true},
+		{"CHURN'S REASON", "oneofci='Churn0x27s Reason' other", true},
+		{"Churn's Reason", "noneof='Churn0x27s Reason' other", false},
+		{"CHURN'S REASON", "noneofci='Churn0x27s Reason' other", false},
+	} {
+		t.Run(tc.tag+"/"+tc.value, func(t *testing.T) {
+			err := validate.Var(tc.value, tc.tag)
+			Equal(t, err == nil, tc.valid)
+		})
+	}
+
+	t.Run("required_if", func(t *testing.T) {
+		type payload struct {
+			Stage0x27 string
+			Reason    string `validate:"required_if=Stage0x27 'Churn0x27s Reason'"`
+		}
+		AssertError(t, validate.Struct(payload{Stage0x27: "Churn's Reason"}), "payload.Reason", "payload.Reason", "Reason", "Reason", "required_if")
+		Equal(t, validate.Struct(payload{Stage0x27: "Churn's Reason", Reason: "provided"}), nil)
+		Equal(t, validate.Struct(payload{Stage0x27: "other"}), nil)
+	})
+}
+
+func TestQuotedParameterFieldNames(t *testing.T) {
+	type payload struct {
+		Stage0x27 string
+		Reason    string `validate:"required_if='Stage0x27' yes"`
+		Note      string `validate:"required_with='Stage0x27'"`
+	}
+	validate := New()
+	Equal(t, validate.Var("Stage'", "oneof='Stage0x27'"), nil)
+	Equal(t, validate.Var("Stage'", "oneof='Stage0x27' yes"), nil)
+	err := validate.Struct(payload{Stage0x27: "yes"})
+	AssertError(t, err, "payload.Reason", "payload.Reason", "Reason", "Reason", "required_if")
+	AssertError(t, err, "payload.Note", "payload.Note", "Note", "Note", "required_with")
+}
+
+func TestQuotedParameterComparisonTypes(t *testing.T) {
+	type payload struct {
+		Code   interface{}
+		Reason string `validate:"required_if=Code '0x27'"`
+	}
+	validate := New()
+	for _, code := range []interface{}{"'", 39, uint(39), [39]byte{}, "'"} {
+		AssertError(t, validate.Struct(payload{Code: code}), "payload.Reason", "payload.Reason", "Reason", "Reason", "required_if")
+	}
+}
+
 func TestHexEscapeInTagParams(t *testing.T) {
 	validate := New()
 	validate.RegisterAlias("hexalias", "oneof='a0x2Cb' c")
