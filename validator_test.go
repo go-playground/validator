@@ -17965,3 +17965,42 @@ func TestSelfReferentialValueTermination(t *testing.T) {
 	// A Valuer returning a value of its own type.
 	Equal(t, validate.Var(selfReferentialValuer{}, "required"), nil)
 }
+
+func TestCrossFieldArrayEquality(t *testing.T) {
+	type ID [16]byte // the shape of uuid.UUID
+
+	type Inner struct {
+		ID ID
+	}
+
+	type Test struct {
+		Inner   Inner
+		ID      ID
+		Eq      ID `validate:"eqfield=ID"`
+		Ne      ID `validate:"nefield=ID"`
+		EqCross ID `validate:"eqcsfield=Inner.ID"`
+		NeCross ID `validate:"necsfield=Inner.ID"`
+	}
+
+	validate := New()
+	a, b := ID{1}, ID{2}
+
+	errs := validate.Struct(Test{Inner: Inner{a}, ID: a, Eq: a, Ne: b, EqCross: a, NeCross: b})
+	Equal(t, errs, nil)
+
+	errs = validate.Struct(Test{Inner: Inner{a}, ID: a, Eq: b, Ne: a, EqCross: b, NeCross: a})
+	Equal(t, len(errs.(ValidationErrors)), 4)
+	AssertError(t, errs, "Test.Eq", "Test.Eq", "Eq", "Eq", "eqfield")
+	AssertError(t, errs, "Test.Ne", "Test.Ne", "Ne", "Ne", "nefield")
+	AssertError(t, errs, "Test.EqCross", "Test.EqCross", "EqCross", "EqCross", "eqcsfield")
+	AssertError(t, errs, "Test.NeCross", "Test.NeCross", "NeCross", "NeCross", "necsfield")
+
+	// A named array against its underlying type, and string elements.
+	NotEqual(t, validate.VarWithValue(a, [16]byte{2}, "eqfield"), nil)
+	NotEqual(t, validate.VarWithValue([1]string{"a"}, [1]string{"b"}, "eqfield"), nil)
+
+	// Other arrays still compare lengths, without panicking.
+	empty := [1]any{[0]struct{ F func() }{}}
+	Equal(t, validate.VarWithValue(empty, empty, "eqfield"), nil)
+	Equal(t, validate.VarWithValue([2]int{1, 2}, [2]int64{3, 4}, "eqfield"), nil)
+}
