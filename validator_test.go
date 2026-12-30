@@ -14127,6 +14127,31 @@ func TestJSONValidation(t *testing.T) {
 	}, "Bad field type int")
 }
 
+func TestJSONValidationPrivateFields(t *testing.T) {
+	type payload struct {
+		raw []byte `validate:"json"`
+	}
+	type rawPayload struct {
+		raw json.RawMessage `validate:"json"`
+	}
+
+	validate := New(WithPrivateFieldValidation())
+
+	valid := payload{raw: []byte(`{"foo":"bar"}`)}
+	Equal(t, validate.Struct(valid), nil)
+	Equal(t, validate.Struct(&valid), nil)
+
+	invalid := payload{raw: []byte(`}{`)}
+	NotEqual(t, validate.Struct(invalid), nil)
+	NotEqual(t, validate.Struct(&invalid), nil)
+
+	validRaw := rawPayload{raw: json.RawMessage(`[1,2]`)}
+	Equal(t, validate.Struct(validRaw), nil)
+
+	invalidRaw := rawPayload{raw: json.RawMessage(`[1,`)}
+	NotEqual(t, validate.Struct(invalidRaw), nil)
+}
+
 func TestJWTValidation(t *testing.T) {
 	tests := []struct {
 		param    string
