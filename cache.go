@@ -268,16 +268,20 @@ func (v *Validate) parseFieldTagsRecursive(tag string, fieldName string, alias s
 
 			for j := 0; j < len(orVals); j++ {
 				vals := strings.SplitN(orVals[j], tagKeySeparator, 2)
+
+				if j > 0 {
+					current.next = &cTag{aliasTag: alias, actualAliasTag: current.actualAliasTag, hasAlias: hasAlias, hasTag: true}
+					current = current.next
+				}
+
+				// Set the alias tag after moving to this alternative's node: setting it
+				// before overwrote the previous node's name, so a nil field reported the
+				// next alternative in Tag().
 				if noAlias {
 					alias = vals[0]
 					current.aliasTag = alias
 				} else {
 					current.actualAliasTag = t
-				}
-
-				if j > 0 {
-					current.next = &cTag{aliasTag: alias, actualAliasTag: current.actualAliasTag, hasAlias: hasAlias, hasTag: true}
-					current = current.next
 				}
 				current.hasParam = len(vals) > 1
 
