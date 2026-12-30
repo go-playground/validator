@@ -748,6 +748,78 @@ func TestRegisterStructValidationMapRules(t *testing.T) {
 	Equal(t, errs, nil)
 }
 
+func TestRegisterStructValidationMapRulesWithTagNameFunc(t *testing.T) {
+	type User struct {
+		UserPrincipalName *string `json:"user_principal_name,omitempty"`
+	}
+
+	validate := New()
+	validate.RegisterTagNameFunc(func(fld reflect.StructField) string {
+		return strings.SplitN(fld.Tag.Get("json"), ",", 2)[0]
+	})
+	validate.RegisterStructValidationMapRules(map[string]string{
+		"user_principal_name": "required,min=4",
+	}, User{})
+
+	user := &User{}
+	errs := validate.Struct(user)
+	NotEqual(t, errs, nil)
+	AssertError(t, errs, "User.user_principal_name", "User.UserPrincipalName", "user_principal_name", "UserPrincipalName", "required")
+
+	name := "abc"
+	user.UserPrincipalName = &name
+	errs = validate.Struct(user)
+	NotEqual(t, errs, nil)
+	AssertError(t, errs, "User.user_principal_name", "User.UserPrincipalName", "user_principal_name", "UserPrincipalName", "min")
+
+	name = "abcd"
+	Equal(t, validate.Struct(user), nil)
+}
+
+func TestStructValidationMapRulePrecedence(t *testing.T) {
+	type Account struct {
+		Name     string `json:"name"`
+		Other    string `json:"Name"`
+		Nickname string `json:"nickname" validate:"required"`
+		Email    string `json:"email" validate:"required"`
+		Ignored  string `json:"ignored" validate:"-"`
+		Untagged string
+	}
+
+	validate := New(WithTagNameFuncBlankOmit())
+	validate.RegisterTagNameFunc(func(fld reflect.StructField) string {
+		return fld.Tag.Get("json")
+	})
+	validate.RegisterStructValidationMapRules(map[string]string{
+		"Name":     "required",
+		"name":     "min=5",
+		"nickname": "-",
+		"email":    "omitempty",
+		"ignored":  "required",
+		"":         "required",
+	}, Account{})
+
+	Equal(t, validate.Struct(Account{Name: "abc", Nickname: "abc", Email: "a@b.c"}), nil)
+
+	errs := validate.Struct(Account{})
+	NotEqual(t, errs, nil)
+	AssertError(t, errs, "Account.name", "Account.Name", "name", "Name", "required")
+	AssertError(t, errs, "Account.nickname", "Account.Nickname", "nickname", "Nickname", "required")
+	AssertError(t, errs, "Account.email", "Account.Email", "email", "Email", "required")
+}
+
+func TestStructValidationMapRuleAmbiguousName(t *testing.T) {
+	type Pair struct {
+		First  string
+		Second string
+	}
+
+	validate := New()
+	validate.RegisterTagNameFunc(func(reflect.StructField) string { return "item" })
+	validate.RegisterStructValidationMapRules(map[string]string{"item": "required"}, Pair{})
+	Equal(t, validate.Struct(Pair{}), nil)
+}
+
 func TestAliasTags(t *testing.T) {
 	validate := New()
 	validate.RegisterAlias("iscoloralias", "hexcolor|rgb|rgba|hsl|hsla|cmyk")
