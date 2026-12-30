@@ -60,7 +60,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 
 				return
 			},
-			customTransFunc: func(ut ut.Translator, fe validator.FieldError) string {
+			customTransFunc: withDuration(func(ut ut.Translator, fe validator.FieldError) string {
 				var err error
 				var t string
 
@@ -114,7 +114,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 				}
 
 				return t
-			},
+			}),
 		},
 		{
 			tag: "min",
@@ -148,7 +148,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 
 				return
 			},
-			customTransFunc: func(ut ut.Translator, fe validator.FieldError) string {
+			customTransFunc: withDuration(func(ut ut.Translator, fe validator.FieldError) string {
 				var err error
 				var t string
 
@@ -202,7 +202,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 				}
 
 				return t
-			},
+			}),
 		},
 		{
 			tag: "max",
@@ -236,7 +236,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 
 				return
 			},
-			customTransFunc: func(ut ut.Translator, fe validator.FieldError) string {
+			customTransFunc: withDuration(func(ut ut.Translator, fe validator.FieldError) string {
 				var err error
 				var t string
 
@@ -290,7 +290,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 				}
 
 				return t
-			},
+			}),
 		},
 		{
 			tag:         "eq",
@@ -357,7 +357,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 
 				return
 			},
-			customTransFunc: func(ut ut.Translator, fe validator.FieldError) string {
+			customTransFunc: withDuration(func(ut ut.Translator, fe validator.FieldError) string {
 				var err error
 				var t string
 				var f64 float64
@@ -435,7 +435,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 				}
 
 				return t
-			},
+			}),
 		},
 		{
 			tag: "lte",
@@ -474,7 +474,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 
 				return
 			},
-			customTransFunc: func(ut ut.Translator, fe validator.FieldError) string {
+			customTransFunc: withDuration(func(ut ut.Translator, fe validator.FieldError) string {
 				var err error
 				var t string
 				var f64 float64
@@ -552,7 +552,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 				}
 
 				return t
-			},
+			}),
 		},
 		{
 			tag: "gt",
@@ -591,7 +591,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 
 				return
 			},
-			customTransFunc: func(ut ut.Translator, fe validator.FieldError) string {
+			customTransFunc: withDuration(func(ut ut.Translator, fe validator.FieldError) string {
 				var err error
 				var t string
 				var f64 float64
@@ -669,7 +669,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 				}
 
 				return t
-			},
+			}),
 		},
 		{
 			tag: "gte",
@@ -708,7 +708,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 
 				return
 			},
-			customTransFunc: func(ut ut.Translator, fe validator.FieldError) string {
+			customTransFunc: withDuration(func(ut ut.Translator, fe validator.FieldError) string {
 				var err error
 				var t string
 				var f64 float64
@@ -786,7 +786,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 				}
 
 				return t
-			},
+			}),
 		},
 		{
 			tag:         "eqfield",
@@ -1308,6 +1308,23 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 	}
 
 	return
+}
+
+// Keep duration units in the message instead of parsing the limit as a float.
+func withDuration(fallback validator.TranslationFunc) validator.TranslationFunc {
+	return func(ut ut.Translator, fe validator.FieldError) string {
+		if fe.Type() != reflect.TypeOf(time.Duration(0)) {
+			return fallback(ut, fe)
+		}
+		if _, err := time.ParseDuration(fe.Param()); err != nil {
+			return fallback(ut, fe)
+		}
+		t, err := ut.T(fe.ActualTag()+"-number", fe.Field(), fe.Param())
+		if err != nil {
+			return fe.(error).Error()
+		}
+		return t
+	}
 }
 
 func registrationFunc(tag string, translation string, override bool) validator.RegisterTranslationsFunc {

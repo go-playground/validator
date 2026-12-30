@@ -141,9 +141,23 @@ func TestTranslations(t *testing.T) {
 		OneOfInt          int       `validate:"oneof=5 63"`
 		Image             string    `validate:"image"`
 		MIMEType          string    `validate:"mimetype=image/png"`
+
+		LenDuration time.Duration `validate:"len=1h"`
+		MinDuration time.Duration `validate:"min=1h30m"`
+		MaxDuration time.Duration `validate:"max=30s"`
+		LtDuration  time.Duration `validate:"lt=1m"`
+		LteDuration time.Duration `validate:"lte=1m"`
+		GtDuration  time.Duration `validate:"gt=1s"`
+		GteDuration time.Duration `validate:"gte=1.5s"`
 	}
 
 	var test Test
+
+	test.MaxDuration = time.Minute
+	test.LtDuration = time.Minute
+	test.LteDuration = time.Hour
+	test.GtDuration = time.Second
+	test.GteDuration = time.Second
 
 	test.Inner.EqCSFieldString = "1234"
 	test.Inner.GtCSFieldString = "1234"
@@ -197,6 +211,34 @@ func TestTranslations(t *testing.T) {
 		ns       string
 		expected string
 	}{
+		{
+			ns:       "Test.LenDuration",
+			expected: "LenDuration doit être égal à 1h",
+		},
+		{
+			ns:       "Test.MinDuration",
+			expected: "MinDuration doit être égal à 1h30m ou plus",
+		},
+		{
+			ns:       "Test.MaxDuration",
+			expected: "MaxDuration doit être égal à 30s ou moins",
+		},
+		{
+			ns:       "Test.LtDuration",
+			expected: "LtDuration doit être inférieur à 1m",
+		},
+		{
+			ns:       "Test.LteDuration",
+			expected: "LteDuration doit faire 1m ou moins",
+		},
+		{
+			ns:       "Test.GtDuration",
+			expected: "GtDuration doit être supérieur à 1s",
+		},
+		{
+			ns:       "Test.GteDuration",
+			expected: "GteDuration doit être 1.5s ou plus",
+		},
 		{
 			ns:       "Test.IsColor",
 			expected: "IsColor doit être une couleur valide",
