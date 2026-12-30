@@ -292,9 +292,17 @@ func (v *Validate) parseFieldTagsRecursive(tag string, fieldName string, alias s
 				} else if aliasTag, isAlias := v.aliases[current.tag]; isAlias {
 					aliasFirst, aliasLast := v.parseFieldTagsRecursive(aliasTag, fieldName, current.tag, true)
 
+					current.runValidationWhenNil = aliasFirst.runValidationWhenNil
+					// Only a single block can be spliced into the surrounding OR.
+					// Keep comma-separated blocks together as one alternative.
+					if len(orVals) > 1 && aliasFirst.hasMultipleBlocks() {
+						current.fn = aliasFirst.matchesAlias
+						current.typeof = typeOr
+						continue
+					}
+
 					current.tag = aliasFirst.tag
 					current.fn = aliasFirst.fn
-					current.runValidationWhenNil = aliasFirst.runValidationWhenNil
 					current.hasParam = aliasFirst.hasParam
 					current.param = aliasFirst.param
 					current.typeof = aliasFirst.typeof
@@ -323,6 +331,15 @@ func (v *Validate) parseFieldTagsRecursive(tag string, fieldName string, alias s
 		}
 	}
 	return
+}
+
+func (ct *cTag) hasMultipleBlocks() bool {
+	for ; ct.next != nil; ct = ct.next {
+		if ct.typeof != typeOr || ct.isBlockEnd {
+			return true
+		}
+	}
+	return false
 }
 
 func (v *Validate) fetchCacheTag(tag string) *cTag {
