@@ -12036,6 +12036,9 @@ func TestUniqueNilMarkerDoesNotCollideWithEmptyStruct(t *testing.T) {
 	type valueKey struct {
 		Key struct{}
 	}
+	type embeddedKey struct {
+		*valueKey
+	}
 
 	cases := []struct {
 		name    string
@@ -12056,6 +12059,10 @@ func TestUniqueNilMarkerDoesNotCollideWithEmptyStruct(t *testing.T) {
 		{"duplicate map values", map[string]*struct{}{"a": {}, "b": {}}, "unique", true},
 		{"duplicate pointer fields", []pointerKey{{Key: &struct{}{}}, {Key: &struct{}{}}}, "unique=Key", true},
 		{"duplicate nil parents", []*valueKey{nil, nil}, "unique=Key", true},
+		{"nil embedded pointer and zero value", []embeddedKey{{}, {&valueKey{}}}, "unique=Key", false},
+		{"duplicate nil embedded pointers", [2]embeddedKey{{}, {}}, "unique=Key", true},
+		{"nil parent and nil embedded pointer", []*embeddedKey{nil, {}}, "unique=Key", true},
+		{"duplicate promoted values", []embeddedKey{{&valueKey{}}, {&valueKey{}}}, "unique=Key", true},
 	}
 
 	validate := New()
@@ -17789,6 +17796,179 @@ func TestFilePathAndDirPathTrailingSeparator(t *testing.T) {
 	// A non-existent path with trailing separator is a valid dirpath.
 	errs = validate.Var(missing+sep, "dirpath")
 	Equal(t, errs, nil)
+}
+
+func TestCrossFieldNilEmbeddedPointer(t *testing.T) {
+	type Base struct {
+		Kind string
+	}
+	type Details struct {
+		*Base
+	}
+	type Account struct {
+		*Details
+
+		Name string `validate:"required_if=Kind business"`
+	}
+
+	validate := New()
+	Equal(t, validate.Struct(Account{}), nil)
+	Equal(t, validate.Struct(Account{Details: &Details{}}), nil)
+
+	account := Account{Details: &Details{Base: &Base{Kind: "business"}}}
+	errs := validate.Struct(account)
+	NotEqual(t, errs, nil)
+	AssertError(t, errs, "Account.Name", "Account.Name", "Name", "Name", "required_if")
+
+	account.Name = "Acme"
+	Equal(t, validate.Struct(account), nil)
+}
+
+func TestCrossFieldNilEmbeddedPointerFailsWhenRequired(t *testing.T) {
+	type Base struct {
+		Kind string
+	}
+	type Account struct {
+		*Base
+
+		Name string `validate:"required_unless=Kind personal"`
+	}
+
+	validate := New()
+	errs := validate.Struct(Account{})
+	NotEqual(t, errs, nil)
+	AssertError(t, errs, "Account.Name", "Account.Name", "Name", "Name", "required_unless")
+	Equal(t, validate.Struct(Account{Base: &Base{Kind: "personal"}}), nil)
+}
+
+func TestCrossFieldEmbeddedPointerShadowing(t *testing.T) {
+	type Base struct {
+		Kind string
+	}
+	type Account struct {
+		*Base
+
+		Kind string
+		Name string `validate:"required_if=Kind business"`
+	}
+
+	// The outer Kind wins, whatever the embedded one holds.
+	validate := New()
+	NotEqual(t, validate.Struct(Account{Kind: "business"}), nil)
+	NotEqual(t, validate.Struct(Account{Base: &Base{Kind: "personal"}, Kind: "business"}), nil)
+	Equal(t, validate.Struct(Account{Base: &Base{Kind: "business"}, Kind: "personal"}), nil)
+}
+
+func TestUniqueNilEmbeddedPointer(t *testing.T) {
+	type Base struct {
+		Kind string
+	}
+	type Elem struct {
+		*Base
+	}
+	validate := New()
+
+	// An unreachable field counts as nil, like a nil element does.
+	Equal(t, validate.Var([]Elem{{}, {&Base{"a"}}, {&Base{""}}}, "unique=Kind"), nil)
+	NotEqual(t, validate.Var([]Elem{{}, {}}, "unique=Kind"), nil)
+	NotEqual(t, validate.Var([]*Elem{{}, nil}, "unique=Kind"), nil)
+	NotEqual(t, validate.Var([]Elem{{&Base{"a"}}, {&Base{"a"}}}, "unique=Kind"), nil)
+	PanicMatches(t, func() { _ = validate.Var([]Elem{{}}, "unique=Missing") }, "Bad field name Missing")
+
+	type Sibling struct {
+		*Base
+
+		Name string `validate:"unique=Kind"`
+	}
+	Equal(t, validate.Struct(Sibling{}), nil)
+	Equal(t, validate.Struct(Sibling{Name: "a"}), nil)
+	Equal(t, validate.Struct(Sibling{Base: &Base{"b"}, Name: "a"}), nil)
+	NotEqual(t, validate.Struct(Sibling{Base: &Base{"a"}, Name: "a"}), nil)
+}
+
+type nilSafeValuer struct{}
+
+func (v *nilSafeValuer) ValidatorValue() any {
+	if v == nil {
+		return "from nil"
+	}
+	return ""
+}
+
+type panickingValuer struct {
+	Valuer
+
+	value any
+}
+
+func (v panickingValuer) ValidatorValue() any { panic(v.value) }
+
+type indexPanicValuer struct{ items []string }
+
+func (v indexPanicValuer) ValidatorValue() any { return v.items[0] }
+
+func TestNilEmbeddedValuer(t *testing.T) {
+	type Inner = ValuerTypeWithValueReceiver[string]
+	type Pointer struct {
+		*Inner
+
+		Kind string
+		Name string `validate:"required_if=Kind business"`
+	}
+	type Interface struct {
+		Valuer
+
+		Kind string
+		Name string `validate:"required_if=Kind business"`
+	}
+	type Middle struct {
+		*Inner
+	}
+	type Nested struct {
+		Middle
+
+		Kind string
+		Name string `validate:"required_if=Kind business"`
+	}
+	type Recursive struct {
+		*Recursive
+		*Inner
+
+		Kind string
+		Name string `validate:"required_if=Kind business"`
+	}
+	recursive := Recursive{Kind: "business"}
+	recursive.Recursive = &recursive
+
+	validate := New()
+	for _, s := range []any{
+		Pointer{Kind: "business"}, &Pointer{Kind: "business"},
+		Interface{Kind: "business"}, &Interface{Kind: "business"},
+		Nested{Kind: "business"},
+	} {
+		errs := validate.Struct(s)
+		NotEqual(t, errs, nil)
+		Equal(t, len(errs.(ValidationErrors)), 1)
+		Equal(t, errs.(ValidationErrors)[0].Tag(), "required_if")
+	}
+	Equal(t, hasNilEmbeddedValuer(reflect.ValueOf(recursive), nil), true)
+
+	// As a field, the wrapper is validated as a plain struct.
+	type Holder struct {
+		Value any `validate:"required"`
+	}
+	NotEqual(t, validate.Struct(Holder{Value: Pointer{Kind: "business"}}), nil)
+	Equal(t, validate.Struct(Holder{Value: Pointer{Kind: "personal"}}), nil)
+
+	// A method that handles a nil receiver is still used.
+	type NilSafe struct {
+		*nilSafeValuer
+	}
+	Equal(t, validate.Var(NilSafe{}, "eq=from nil"), nil)
+
+	// Panics that are not caused by a nil embedded Valuer still reach the caller.
+	PanicMatches(t, func() { _ = validate.Var(panickingValuer{value: "boom"}, "required") }, "boom")
+	PanicMatches(t, func() { _ = validate.Var(indexPanicValuer{}, "required") }, "runtime error: index out of range [0] with length 0")
 }
 
 func TestFieldLevelGetStructFieldOK2(t *testing.T) {
