@@ -14430,6 +14430,11 @@ func TestIsIso31662Validation(t *testing.T) {
 		expected bool
 	}{
 		{"US-FL", true},
+		{"IN-CG", true},
+		{"IN-OD", true},
+		{"IN-TS", true},
+		{"IN-UK", true},
+		{"IN-XX", false},
 		{"US-F", false},
 		{"US", false},
 	}
