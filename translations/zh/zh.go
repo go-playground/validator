@@ -1390,17 +1390,28 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 			override:    false,
 		},
 		{
-			tag:         "oneof",
-			translation: "{0}必须是[{1}]中的一个",
-			override:    false,
-			customTransFunc: func(ut ut.Translator, fe validator.FieldError) string {
-				s, err := ut.T(fe.Tag(), fe.Field(), fe.Param())
-				if err != nil {
-					log.Printf("警告: 翻译字段错误: %#v", fe)
-					return fe.(error).Error()
-				}
-				return s
-			},
+			tag:             "oneof",
+			translation:     "{0}必须是[{1}]中的一个",
+			override:        false,
+			customTransFunc: translateWithParam,
+		},
+		{
+			tag:             "oneofci",
+			translation:     "{0}必须是[{1}]中的一个（不区分大小写）",
+			override:        false,
+			customTransFunc: translateWithParam,
+		},
+		{
+			tag:             "noneof",
+			translation:     "{0}不能是[{1}]中的任何一个",
+			override:        false,
+			customTransFunc: translateWithParam,
+		},
+		{
+			tag:             "noneofci",
+			translation:     "{0}不能是[{1}]中的任何一个（不区分大小写）",
+			override:        false,
+			customTransFunc: translateWithParam,
 		},
 		{
 			tag:         "json",
@@ -1475,6 +1486,18 @@ func registrationFunc(tag string, translation string, override bool) validator.R
 
 		return
 	}
+}
+
+func translateWithParam(trans ut.Translator, fe validator.FieldError) string {
+	s, err := trans.T(fe.Tag(), fe.Field(), fe.Param())
+	if err == ut.ErrUnknownTranslation && fe.Tag() != fe.ActualTag() {
+		s, err = trans.T(fe.ActualTag(), fe.Field(), fe.Param())
+	}
+	if err != nil {
+		log.Printf("警告: 翻译字段错误: %#v", fe)
+		return fe.(error).Error()
+	}
+	return s
 }
 
 func translateFunc(ut ut.Translator, fe validator.FieldError) string {

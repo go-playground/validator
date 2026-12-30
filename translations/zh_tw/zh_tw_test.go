@@ -16,6 +16,7 @@ func TestTranslations(t *testing.T) {
 	trans, _ := uni.GetTranslator("zh")
 
 	validate := validator.New()
+	validate.RegisterAlias("palette", "oneofci=red green")
 
 	err := RegisterDefaultTranslations(validate, trans)
 	Equal(t, err, nil)
@@ -164,6 +165,11 @@ func TestTranslations(t *testing.T) {
 		StrPtrGte          *string   `validate:"gte=10"`
 		OneOfString        string    `validate:"oneof=red green"`
 		OneOfInt           int       `validate:"oneof=5 63"`
+		OneOfCI            string    `validate:"oneofci=red green"`
+		Color              string    `validate:"palette"`
+		NoneOfString       string    `validate:"noneof='dark blue' green"`
+		NoneOfInt          int       `validate:"noneof=0 5"`
+		NoneOfCI           string    `validate:"noneofci=red green"`
 		Datetime           string    `validate:"datetime=2006-01-02"`
 		Image              string    `validate:"image"`
 		UniqueSlice        []string  `validate:"unique"`
@@ -228,6 +234,9 @@ func TestTranslations(t *testing.T) {
 	s := "toolong"
 	test.StrPtrMaxLen = &s
 	test.StrPtrLen = &s
+
+	test.NoneOfString = "dark blue"
+	test.NoneOfCI = "RED"
 
 	test.Datetime = "2008-Feb-01"
 
@@ -714,6 +723,26 @@ func TestTranslations(t *testing.T) {
 		{
 			ns:       "Test.OneOfInt",
 			expected: "OneOfInt必須是[5 63]中的一個",
+		},
+		{
+			ns:       "Test.OneOfCI",
+			expected: "OneOfCI必須是[red green]中的一個（不分大小寫）",
+		},
+		{
+			ns:       "Test.Color",
+			expected: "Color必須是[red green]中的一個（不分大小寫）",
+		},
+		{
+			ns:       "Test.NoneOfString",
+			expected: "NoneOfString不能是['dark blue' green]中的任何一個",
+		},
+		{
+			ns:       "Test.NoneOfInt",
+			expected: "NoneOfInt不能是[0 5]中的任何一個",
+		},
+		{
+			ns:       "Test.NoneOfCI",
+			expected: "NoneOfCI不能是[red green]中的任何一個（不分大小寫）",
 		},
 		{
 			ns:       "Test.Datetime",
