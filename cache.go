@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 type tagType uint8
@@ -98,6 +99,39 @@ type cTag struct {
 	hasParam             bool // true if parameter used eg. eq= where the equal sign has been set
 	isBlockEnd           bool // indicates the current tag represents the last validation in the block
 	runValidationWhenNil bool
+	parsedNumber         atomic.Pointer[any]
+}
+
+// Var can use the same tag for different field types. Cache only the first
+// successful conversion, leaving other types and parse errors on the original path.
+func cachedNumber[T int64 | uint64 | float32 | float64 | time.Duration](ct *cTag, parse func(string) T) T {
+	cached := ct.parsedNumber.Load()
+	if cached != nil {
+		if value, ok := (*cached).(T); ok {
+			return value
+		}
+		return parse(ct.param)
+	}
+
+	value := parse(ct.param)
+	var boxed any = value
+	ct.parsedNumber.CompareAndSwap(nil, &boxed)
+	return value
+}
+
+func (ct *cTag) intParam(t reflect.Type) int64 {
+	if t == timeDurationType {
+		return int64(cachedNumber(ct, func(s string) time.Duration {
+			return time.Duration(asIntFromTimeDuration(s))
+		}))
+	}
+	return cachedNumber(ct, asInt)
+}
+
+func (ct *cTag) float32Param() float64 {
+	return float64(cachedNumber(ct, func(s string) float32 {
+		return float32(asFloat32(s))
+	}))
 }
 
 func (v *Validate) extractStructCache(current reflect.Value, sName string) *cStruct {

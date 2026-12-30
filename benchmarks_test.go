@@ -8,6 +8,33 @@ import (
 	"time"
 )
 
+func BenchmarkMinMax(b *testing.B) {
+	for _, tc := range []struct {
+		name  string
+		value any
+		tag   string
+	}{
+		{"Int", 42, "min=1,max=100"},
+		{"Uint", uint(8080), "min=1,max=65535"},
+		{"Float32", float32(1.5), "min=0.1,max=10.9"},
+		{"Float64", 1.5, "min=0.1,max=10.9"},
+		{"Duration", time.Second, "min=500ms,max=2s"},
+		{"String", "validator", "min=3,max=64"},
+		{"Dive", []int{1, 2, 3, 4, 5, 6, 7, 8}, "dive,min=1,max=100"},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			v := New()
+			if err := v.Var(tc.value, tc.tag); err != nil {
+				b.Fatal(err)
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				_ = v.Var(tc.value, tc.tag)
+			}
+		})
+	}
+}
+
 func BenchmarkFieldSuccess(b *testing.B) {
 	validate := New()
 	s := "1"

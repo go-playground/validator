@@ -2504,36 +2504,36 @@ func isGtField(fl FieldLevel) bool {
 // isGte is the validation function for validating if the current field's value is greater than or equal to the param's value.
 func isGte(fl FieldLevel) bool {
 	field := fl.Field()
-	param := fl.Param()
+	ct := fl.(*validate).ct
 
 	switch field.Kind() {
 	case reflect.String:
-		p := asInt(param)
+		p := cachedNumber(ct, asInt)
 
 		return int64(utf8.RuneCountInString(field.String())) >= p
 
 	case reflect.Slice, reflect.Map, reflect.Array:
-		p := asInt(param)
+		p := cachedNumber(ct, asInt)
 
 		return int64(field.Len()) >= p
 
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		p := asIntFromType(field.Type(), param)
+		p := ct.intParam(field.Type())
 
 		return field.Int() >= p
 
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
-		p := asUint(param)
+		p := cachedNumber(ct, asUint)
 
 		return field.Uint() >= p
 
 	case reflect.Float32:
-		p := asFloat32(param)
+		p := ct.float32Param()
 
 		return field.Float() >= p
 
 	case reflect.Float64:
-		p := asFloat64(param)
+		p := cachedNumber(ct, asFloat64)
 
 		return field.Float() >= p
 
@@ -2553,36 +2553,36 @@ func isGte(fl FieldLevel) bool {
 // isGt is the validation function for validating if the current field's value is greater than the param's value.
 func isGt(fl FieldLevel) bool {
 	field := fl.Field()
-	param := fl.Param()
+	ct := fl.(*validate).ct
 
 	switch field.Kind() {
 	case reflect.String:
-		p := asInt(param)
+		p := cachedNumber(ct, asInt)
 
 		return int64(utf8.RuneCountInString(field.String())) > p
 
 	case reflect.Slice, reflect.Map, reflect.Array:
-		p := asInt(param)
+		p := cachedNumber(ct, asInt)
 
 		return int64(field.Len()) > p
 
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		p := asIntFromType(field.Type(), param)
+		p := ct.intParam(field.Type())
 
 		return field.Int() > p
 
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
-		p := asUint(param)
+		p := cachedNumber(ct, asUint)
 
 		return field.Uint() > p
 
 	case reflect.Float32:
-		p := asFloat32(param)
+		p := ct.float32Param()
 
 		return field.Float() > p
 
 	case reflect.Float64:
-		p := asFloat64(param)
+		p := cachedNumber(ct, asFloat64)
 
 		return field.Float() > p
 
@@ -2599,36 +2599,36 @@ func isGt(fl FieldLevel) bool {
 // hasLengthOf is the validation function for validating if the current field's value is equal to the param's value.
 func hasLengthOf(fl FieldLevel) bool {
 	field := fl.Field()
-	param := fl.Param()
+	ct := fl.(*validate).ct
 
 	switch field.Kind() {
 	case reflect.String:
-		p := asInt(param)
+		p := cachedNumber(ct, asInt)
 
 		return int64(utf8.RuneCountInString(field.String())) == p
 
 	case reflect.Slice, reflect.Map, reflect.Array:
-		p := asInt(param)
+		p := cachedNumber(ct, asInt)
 
 		return int64(field.Len()) == p
 
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		p := asIntFromType(field.Type(), param)
+		p := ct.intParam(field.Type())
 
 		return field.Int() == p
 
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
-		p := asUint(param)
+		p := cachedNumber(ct, asUint)
 
 		return field.Uint() == p
 
 	case reflect.Float32:
-		p := asFloat32(param)
+		p := ct.float32Param()
 
 		return field.Float() == p
 
 	case reflect.Float64:
-		p := asFloat64(param)
+		p := cachedNumber(ct, asFloat64)
 
 		return field.Float() == p
 	}
@@ -2732,36 +2732,36 @@ func isLtField(fl FieldLevel) bool {
 // isLte is the validation function for validating if the current field's value is less than or equal to the param's value.
 func isLte(fl FieldLevel) bool {
 	field := fl.Field()
-	param := fl.Param()
+	ct := fl.(*validate).ct
 
 	switch field.Kind() {
 	case reflect.String:
-		p := asInt(param)
+		p := cachedNumber(ct, asInt)
 
 		return int64(utf8.RuneCountInString(field.String())) <= p
 
 	case reflect.Slice, reflect.Map, reflect.Array:
-		p := asInt(param)
+		p := cachedNumber(ct, asInt)
 
 		return int64(field.Len()) <= p
 
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		p := asIntFromType(field.Type(), param)
+		p := ct.intParam(field.Type())
 
 		return field.Int() <= p
 
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
-		p := asUint(param)
+		p := cachedNumber(ct, asUint)
 
 		return field.Uint() <= p
 
 	case reflect.Float32:
-		p := asFloat32(param)
+		p := ct.float32Param()
 
 		return field.Float() <= p
 
 	case reflect.Float64:
-		p := asFloat64(param)
+		p := cachedNumber(ct, asFloat64)
 
 		return field.Float() <= p
 
@@ -2781,36 +2781,36 @@ func isLte(fl FieldLevel) bool {
 // isLt is the validation function for validating if the current field's value is less than the param's value.
 func isLt(fl FieldLevel) bool {
 	field := fl.Field()
-	param := fl.Param()
+	ct := fl.(*validate).ct
 
 	switch field.Kind() {
 	case reflect.String:
-		p := asInt(param)
+		p := cachedNumber(ct, asInt)
 
 		return int64(utf8.RuneCountInString(field.String())) < p
 
 	case reflect.Slice, reflect.Map, reflect.Array:
-		p := asInt(param)
+		p := cachedNumber(ct, asInt)
 
 		return int64(field.Len()) < p
 
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		p := asIntFromType(field.Type(), param)
+		p := ct.intParam(field.Type())
 
 		return field.Int() < p
 
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
-		p := asUint(param)
+		p := cachedNumber(ct, asUint)
 
 		return field.Uint() < p
 
 	case reflect.Float32:
-		p := asFloat32(param)
+		p := ct.float32Param()
 
 		return field.Float() < p
 
 	case reflect.Float64:
-		p := asFloat64(param)
+		p := cachedNumber(ct, asFloat64)
 
 		return field.Float() < p
 
