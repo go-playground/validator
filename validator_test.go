@@ -10085,6 +10085,25 @@ func TestBoolean(t *testing.T) {
 	AssertError(t, errs, "", "", "", "", "boolean")
 }
 
+func TestPOSIXUser(t *testing.T) {
+	validate := New()
+
+	for _, name := range []string{"a", "123", "_service", ".", "..", ".user", "Test.user-01_", "user-", strings.Repeat("a", 64)} {
+		if err := validate.Var(name, "posixuser"); err != nil {
+			t.Errorf("expected %q to be a portable user name: %v", name, err)
+		}
+	}
+
+	for _, name := range []any{"", "-", "-user", "two words", "user:name", "a/b", "machine$", "café", "a\nb", "user\n", "user\x00", 123} {
+		err := validate.Var(name, "posixuser")
+		if err == nil {
+			t.Errorf("expected %#v to fail posixuser validation", name)
+			continue
+		}
+		AssertError(t, err, "", "", "", "", "posixuser")
+	}
+}
+
 func TestAlphaNumeric(t *testing.T) {
 	validate := New()
 
