@@ -3616,7 +3616,8 @@ func isDnsRFC1035LabelFormat(fl FieldLevel) bool {
 	return dnsRegexRFC1035Label().MatchString(val)
 }
 
-// digitsHaveLuhnChecksum checks the final digit against the preceding ASCII digits.
+// digitsHaveLuhnChecksum returns true if and only if digits contains only ASCII digits
+// and its last digit is the Luhn checksum of the preceding ones.
 func digitsHaveLuhnChecksum(digits string) bool {
 	size := len(digits)
 	sum := 0
