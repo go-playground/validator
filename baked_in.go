@@ -221,6 +221,7 @@ var (
 		"hostname_label":                isHostnameLabel,
 		"fqdn":                          isFQDN,
 		"unique":                        isUnique,
+		"kind":                          hasKind,
 		"oneof":                         isOneOf,
 		"oneofci":                       isOneOfCI,
 		"noneof":                        isNoneOf,
@@ -326,6 +327,10 @@ func isHTMLEncoded(fl FieldLevel) bool {
 
 func isHTML(fl FieldLevel) bool {
 	return hTMLRegex().MatchString(fl.Field().String())
+}
+
+func hasKind(fl FieldLevel) bool {
+	return fl.Field().Kind().String() == fl.Param()
 }
 
 func isOneOf(fl FieldLevel) bool {

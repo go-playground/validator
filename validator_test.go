@@ -17965,3 +17965,68 @@ func TestSelfReferentialValueTermination(t *testing.T) {
 	// A Valuer returning a value of its own type.
 	Equal(t, validate.Var(selfReferentialValuer{}, "required"), nil)
 }
+
+func TestKindWithValidateMap(t *testing.T) {
+	validate := New()
+	rules := map[string]any{"created_at": "kind=float64", "active": "kind=bool"}
+	tests := []struct {
+		name       string
+		input      string
+		wantErrors []string
+	}{
+		{name: "JSON number and boolean", input: `{"created_at": 0, "active": false}`},
+		{name: "numeric string", input: `{"created_at": "1680699651", "active": true}`, wantErrors: []string{"created_at"}},
+		{name: "boolean string", input: `{"created_at": 1680699651, "active": "true"}`, wantErrors: []string{"active"}},
+		{name: "null and missing", input: `{"created_at": null}`, wantErrors: []string{"created_at", "active"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var data map[string]any
+			if err := json.Unmarshal([]byte(tt.input), &data); err != nil {
+				t.Fatal(err)
+			}
+			errs := validate.ValidateMap(data, rules)
+			if len(errs) != len(tt.wantErrors) {
+				t.Fatalf("ValidateMap() = %v, want errors for %v", errs, tt.wantErrors)
+			}
+			for _, field := range tt.wantErrors {
+				fieldErrs, ok := errs[field].(ValidationErrors)
+				if !ok || len(fieldErrs) != 1 || fieldErrs[0].Tag() != "kind" {
+					t.Errorf("ValidateMap()[%q] = %v, want a kind error", field, errs[field])
+				}
+			}
+		})
+	}
+}
+
+func TestKind(t *testing.T) {
+	type label string
+
+	var nilLabel *label
+	value := label("ready")
+	tests := []struct {
+		name  string
+		value any
+		tag   string
+		valid bool
+	}{
+		{name: "named string", value: value, tag: "kind=string", valid: true},
+		{name: "pointer to string", value: &value, tag: "kind=string", valid: true},
+		{name: "nil pointer", value: nilLabel, tag: "kind=string"},
+		{name: "different integer kind", value: int32(1), tag: "kind=int64"},
+		{name: "typed nil slice", value: []int(nil), tag: "kind=slice", valid: true},
+		{name: "typed nil map", value: map[string]int(nil), tag: "kind=map", valid: true},
+		{name: "unknown kind", value: value, tag: "kind=number"},
+		{name: "missing parameter", value: value, tag: "kind"},
+	}
+
+	validate := New()
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := validate.Var(tt.value, tt.tag); (err == nil) != tt.valid {
+				t.Errorf("Var(%v, %q) = %v, want valid %v", tt.value, tt.tag, err, tt.valid)
+			}
+		})
+	}
+}

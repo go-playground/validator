@@ -261,6 +261,7 @@ validate := validator.New(validator.WithRequiredStructEnabled())
 | len | Length |
 | max | Maximum |
 | min | Minimum |
+| kind | Go Reflection Kind |
 | oneof | One Of |
 | noneof | None Of |
 | required | Required |
