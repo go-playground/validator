@@ -56,7 +56,13 @@ func (v *validate) validateStruct(ctx context.Context, parent reflect.Value, cur
 			if v.isPartial {
 				if v.ffn != nil {
 					// used with StructFiltered
-					if v.ffn(append(structNs, f.name...)) {
+					var filterNs []byte
+					if v.v.structFilteredTagNames {
+						filterNs = appendAltName(ns, f.altName)
+					} else {
+						filterNs = append(structNs, f.name...)
+					}
+					if v.ffn(filterNs) {
 						continue
 					}
 				} else {
@@ -116,7 +122,7 @@ func (v *validate) traverseField(ctx context.Context, parent reflect.Value, curr
 
 		if ct.hasTag {
 			if kind == reflect.Invalid {
-				v.str1 = appendAltName(ns, cf.altName)
+				v.str1 = string(appendAltName(ns, cf.altName))
 				if v.v.hasTagNameFunc {
 					v.str2 = string(append(structNs, cf.name...))
 				} else {
@@ -138,7 +144,7 @@ func (v *validate) traverseField(ctx context.Context, parent reflect.Value, curr
 				return
 			}
 
-			v.str1 = appendAltName(ns, cf.altName)
+			v.str1 = string(appendAltName(ns, cf.altName))
 			if v.v.hasTagNameFunc {
 				v.str2 = string(append(structNs, cf.name...))
 			} else {
@@ -413,7 +419,7 @@ OUTER:
 
 				if ct.isBlockEnd || ct.next == nil {
 					// if we get here, no valid 'or' value and no more tags
-					v.str1 = appendAltName(ns, cf.altName)
+					v.str1 = string(appendAltName(ns, cf.altName))
 
 					if v.v.hasTagNameFunc {
 						v.str2 = string(append(structNs, cf.name...))
@@ -472,7 +478,7 @@ OUTER:
 			v.ct = ct
 
 			if !ct.fn(ctx, v) {
-				v.str1 = appendAltName(ns, cf.altName)
+				v.str1 = string(appendAltName(ns, cf.altName))
 
 				if v.v.hasTagNameFunc {
 					v.str2 = string(append(structNs, cf.name...))
@@ -503,14 +509,14 @@ OUTER:
 	}
 }
 
-func appendAltName(ns []byte, altName string) string {
+func appendAltName(ns []byte, altName string) []byte {
 	if len(altName) > 0 {
-		return string(append(ns, altName...))
+		return append(ns, altName...)
 	}
 	if n := len(ns); n > 0 && ns[n-1] == '.' {
-		return string(ns[:n-1])
+		return ns[:n-1]
 	}
-	return string(ns)
+	return ns
 }
 
 func getValue(val reflect.Value) interface{} {

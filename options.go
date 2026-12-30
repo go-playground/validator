@@ -38,3 +38,13 @@ func WithTagNameFuncBlankOmit() Option {
 		v.omitBlankFieldNames = true
 	}
 }
+
+// WithStructFilteredTagNames makes the filter passed to StructFiltered or
+// StructFilteredCtx receive namespaces using the alternate names registered
+// with RegisterTagNameFunc, as in FieldError.Namespace. Without this option,
+// the filter receives namespaces using Go struct field names.
+func WithStructFilteredTagNames() Option {
+	return func(v *Validate) {
+		v.structFilteredTagNames = true
+	}
+}
