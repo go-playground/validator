@@ -436,16 +436,16 @@ func derefType(t reflect.Type) reflect.Type {
 	return t
 }
 
-func uniqueFieldType(elemType reflect.Type, param string) reflect.Type {
+func uniqueFieldInfo(elemType reflect.Type, param string) (reflect.Type, []int) {
 	elemType = derefType(elemType)
 	if elemType.Kind() != reflect.Struct {
-		return nil
+		return nil, nil
 	}
 	sf, ok := elemType.FieldByName(param)
 	if !ok {
-		return nil
+		return nil, nil
 	}
-	return derefType(sf.Type)
+	return derefType(sf.Type), sf.Index
 }
 
 // isUnique is the validation function for validating if each array|slice|map value is unique
@@ -460,10 +460,13 @@ func isUnique(fl FieldLevel) bool {
 	switch field.Kind() {
 	case reflect.Slice, reflect.Array:
 		var tracker uniqueTracker
+		var fieldIndex []int
 		if param == "" {
 			tracker = newUniqueTracker(derefType(field.Type().Elem()))
 		} else {
-			tracker = newUniqueTracker(uniqueFieldType(field.Type().Elem(), param))
+			var keyType reflect.Type
+			keyType, fieldIndex = uniqueFieldInfo(field.Type().Elem(), param)
+			tracker = newUniqueTracker(keyType)
 		}
 
 		for i := 0; i < field.Len(); i++ {
@@ -505,14 +508,16 @@ func isUnique(fl FieldLevel) bool {
 				panic(fmt.Sprintf("Bad field type %s", elem.Type()))
 			}
 
-			sf := elem.FieldByName(param)
-			if !sf.IsValid() {
+			if fieldIndex == nil {
 				panic(fmt.Sprintf("Bad field name %s", param))
 			}
 
+			sf, err := elem.FieldByIndexErr(fieldIndex)
 			var key interface{}
-
-			if sf.Kind() == reflect.Ptr {
+			if err != nil {
+				// The promoted field is behind a nil embedded pointer.
+				key = nilKey
+			} else if sf.Kind() == reflect.Ptr {
 				if sf.IsNil() {
 					key = nilKey
 				} else {

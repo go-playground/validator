@@ -12036,6 +12036,9 @@ func TestUniqueNilMarkerDoesNotCollideWithEmptyStruct(t *testing.T) {
 	type valueKey struct {
 		Key struct{}
 	}
+	type embeddedKey struct {
+		*valueKey
+	}
 
 	cases := []struct {
 		name    string
@@ -12056,6 +12059,10 @@ func TestUniqueNilMarkerDoesNotCollideWithEmptyStruct(t *testing.T) {
 		{"duplicate map values", map[string]*struct{}{"a": {}, "b": {}}, "unique", true},
 		{"duplicate pointer fields", []pointerKey{{Key: &struct{}{}}, {Key: &struct{}{}}}, "unique=Key", true},
 		{"duplicate nil parents", []*valueKey{nil, nil}, "unique=Key", true},
+		{"nil embedded pointer and zero value", []embeddedKey{{}, {&valueKey{}}}, "unique=Key", false},
+		{"duplicate nil embedded pointers", [2]embeddedKey{{}, {}}, "unique=Key", true},
+		{"nil parent and nil embedded pointer", []*embeddedKey{nil, {}}, "unique=Key", true},
+		{"duplicate promoted values", []embeddedKey{{&valueKey{}}, {&valueKey{}}}, "unique=Key", true},
 	}
 
 	validate := New()
