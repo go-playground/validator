@@ -15571,6 +15571,46 @@ func TestValidate_ValidateMapCtx(t *testing.T) {
 	}
 }
 
+func TestValidateMapJSONArrays(t *testing.T) {
+	validate := New()
+	rules := map[string]interface{}{
+		"users": map[string]interface{}{"email": "required,email"},
+	}
+
+	validateJSON := func(t *testing.T, input string) map[string]interface{} {
+		t.Helper()
+		var data map[string]interface{}
+		if err := json.Unmarshal([]byte(input), &data); err != nil {
+			t.Fatal(err)
+		}
+		return validate.ValidateMap(data, rules)
+	}
+
+	t.Run("valid objects", func(t *testing.T) {
+		errs := validateJSON(t, `{"users":[{"email":"a@example.com"},{"email":"b@example.com"}]}`)
+		Equal(t, len(errs), 0)
+	})
+
+	t.Run("empty array", func(t *testing.T) {
+		errs := validateJSON(t, `{"users":[]}`)
+		Equal(t, len(errs), 0)
+	})
+
+	t.Run("invalid object between valid objects", func(t *testing.T) {
+		errs := validateJSON(t, `{"users":[{"email":"a@example.com"},{"email":"bad"},{"email":"b@example.com"}]}`)
+		nested, ok := errs["users"].(map[string]interface{})
+		if !ok {
+			t.Fatalf("expected nested validation errors, got %v", errs)
+		}
+		AssertError(t, nested["email"].(ValidationErrors), "email", "email", "email", "email", "email")
+	})
+
+	t.Run("non-object element", func(t *testing.T) {
+		errs := validateJSON(t, `{"users":[{"email":"a@example.com"},null,{}]}`)
+		Equal(t, errs["users"].(error).Error(), "The field: 'users' is not a map to dive")
+	})
+}
+
 func TestValidate_ValidateMapCtxWithKeys(t *testing.T) {
 	type args struct {
 		data   map[string]interface{}

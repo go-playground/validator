@@ -161,24 +161,35 @@ func (v *Validate) SetTagName(name string) {
 }
 
 // ValidateMapCtx validates a map using a map of validation rules and allows passing of contextual
-// validation information via context.Context.
+// validation information via context.Context. Nested map rules apply to a single map
+// or each map in a slice, including []interface{} arrays decoded by encoding/json.
 func (v Validate) ValidateMapCtx(ctx context.Context, data map[string]interface{}, rules map[string]interface{}) map[string]interface{} {
 	errs := make(map[string]interface{})
 	for field, rule := range rules {
 		if ruleObj, ok := rule.(map[string]interface{}); ok {
-			if dataObj, ok := data[field].(map[string]interface{}); ok {
-				err := v.ValidateMapCtx(ctx, dataObj, ruleObj)
-				if len(err) > 0 {
+			validateObject := func(obj map[string]interface{}) {
+				if err := v.ValidateMapCtx(ctx, obj, ruleObj); len(err) > 0 {
 					errs[field] = err
 				}
-			} else if dataObjs, ok := data[field].([]map[string]interface{}); ok {
-				for _, obj := range dataObjs {
-					err := v.ValidateMapCtx(ctx, obj, ruleObj)
-					if len(err) > 0 {
-						errs[field] = err
-					}
+			}
+
+			switch value := data[field].(type) {
+			case map[string]interface{}:
+				validateObject(value)
+			case []map[string]interface{}:
+				for _, obj := range value {
+					validateObject(obj)
 				}
-			} else {
+			case []interface{}:
+				for _, item := range value {
+					obj, ok := item.(map[string]interface{})
+					if !ok {
+						errs[field] = errors.New("The field: '" + field + "' is not a map to dive")
+						break
+					}
+					validateObject(obj)
+				}
+			default:
 				errs[field] = errors.New("The field: '" + field + "' is not a map to dive")
 			}
 		} else if ruleStr, ok := rule.(string); ok {
