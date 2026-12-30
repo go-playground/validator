@@ -1378,7 +1378,9 @@ This validates that a string value contains a valid resolvable v6 IP Address.
 
 # Unix domain socket end point Address
 
-This validates that a string value contains a valid Unix Address.
+This validates that a string value contains a usable Unix Address: it must not be
+empty or longer than the operating system allows (e.g. 107 bytes on Linux, 103 on macOS).
+It does not check that the socket exists, use uds_exists for that.
 
 	Usage: unix_addr
 

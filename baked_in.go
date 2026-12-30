@@ -2927,11 +2927,31 @@ func isIPAddrResolvable(fl FieldLevel) bool {
 	return err == nil
 }
 
-// isUnixAddrResolvable is the validation function for validating if the field's value is a resolvable unix address.
+// isUnixAddrResolvable is the validation function for validating if the field's value is a usable unix address.
+// It doesn't check if the socket exists, see isUnixDomainSocketExists for that.
+// net.ResolveUnixAddr can't be used here as it accepts any string.
 func isUnixAddrResolvable(fl FieldLevel) bool {
-	_, err := net.ResolveUnixAddr("unix", fl.Field().String())
+	addr := fl.Field().String()
 
-	return err == nil
+	return addr != "" && len(addr) <= maxUnixAddrLen(addr)
+}
+
+// maxUnixAddrLen returns the maximum length in bytes the current OS allows for the unix address.
+// It is the size of sun_path in sockaddr_un, minus the terminating NUL where one is needed.
+func maxUnixAddrLen(addr string) int {
+	switch runtime.GOOS {
+	case "darwin", "ios", "dragonfly", "freebsd", "netbsd", "openbsd":
+		return 103
+	case "aix":
+		return 1023
+	default:
+		// Abstract addresses are not NUL terminated.
+		if strings.HasPrefix(addr, "@") || strings.HasPrefix(addr, "\x00") {
+			return 108
+		}
+
+		return 107
+	}
 }
 
 // isUnixDomainSocketExists is the validation function for validating if the field's value is an existing Unix domain socket.
