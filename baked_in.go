@@ -3033,11 +3033,25 @@ func isIP6Addr(fl FieldLevel) bool {
 }
 
 func isHostnameRFC952(fl FieldLevel) bool {
-	return hostnameRegexRFC952().MatchString(fl.Field().String())
+	val := fl.Field().String()
+
+	// A hostname is at most 253 characters long (RFC 1035 section 2.3.4),
+	// as already enforced for fqdn in isFQDN below.
+	if len(val) > 253 {
+		return false
+	}
+
+	return hostnameRegexRFC952().MatchString(val)
 }
 
 func isHostnameRFC1123(fl FieldLevel) bool {
-	return hostnameRegexRFC1123().MatchString(fl.Field().String())
+	val := fl.Field().String()
+
+	if len(val) > 253 {
+		return false
+	}
+
+	return hostnameRegexRFC1123().MatchString(val)
 }
 
 func isHostnameLabel(fl FieldLevel) bool {
@@ -3193,7 +3207,7 @@ func isHostnamePort(fl FieldLevel) bool {
 
 	// If host is specified, it should match a DNS name
 	if host != "" {
-		return hostnameRegexRFC1123().MatchString(host)
+		return len(host) <= 253 && hostnameRegexRFC1123().MatchString(host)
 	}
 	return true
 }
