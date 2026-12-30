@@ -1778,7 +1778,7 @@ func isHttpURL(fl FieldLevel) bool {
 		s := strings.ToLower(field.String())
 
 		url, err := url.Parse(s)
-		if err != nil || url.Host == "" {
+		if err != nil || url.Hostname() == "" {
 			return false
 		}
 
@@ -1801,7 +1801,7 @@ func isHttpsURL(fl FieldLevel) bool {
 		s := strings.ToLower(field.String())
 
 		url, err := url.Parse(s)
-		if err != nil || url.Host == "" {
+		if err != nil || url.Hostname() == "" {
 			return false
 		}
 
