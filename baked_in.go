@@ -596,9 +596,12 @@ func isCIDRv4(fl FieldLevel) bool {
 
 // isCIDRv6 is the validation function for validating if the field's value is a valid v6 CIDR address.
 func isCIDRv6(fl FieldLevel) bool {
-	ip, _, err := net.ParseCIDR(fl.Field().String())
+	_, ipNet, err := net.ParseCIDR(fl.Field().String())
+	if err != nil {
+		return false
+	}
 
-	return err == nil && ip.To4() == nil
+	return len(ipNet.IP) == net.IPv6len
 }
 
 // isCIDR is the validation function for validating if the field's value is a valid v4 or v6 CIDR address.

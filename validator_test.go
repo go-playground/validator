@@ -2717,6 +2717,8 @@ func TestCIDRv6Validation(t *testing.T) {
 		expected bool
 	}{
 		{"10.0.0.0/0", false},
+		{"::ffff:192.168.0.1/120", true},
+		{"::ffff:0:0/96", true},
 		{"10.0.0.1/8", false},
 		{"172.16.0.1/16", false},
 		{"192.168.0.1/24", false},
