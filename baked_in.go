@@ -448,10 +448,38 @@ func uniqueFieldType(elemType reflect.Type, param string) reflect.Type {
 	return derefType(sf.Type)
 }
 
+// uniquePrivateCollection reads an unexported collection before iterating so
+// its elements do not inherit the field's read-only flag.
+func uniquePrivateCollection(fl FieldLevel, field reflect.Value) reflect.Value {
+	if !field.CanAddr() {
+		// getValue needs an address to preserve the collection's concrete
+		// type when the caller passed the containing struct by value.
+		parent := fl.Parent()
+		if parent.Kind() != reflect.Struct || !parent.CanInterface() {
+			return field
+		}
+		tmp := reflect.New(parent.Type()).Elem()
+		tmp.Set(parent)
+		direct := tmp.FieldByName(fl.StructFieldName())
+		if !direct.IsValid() || direct.Type() != field.Type() {
+			return field
+		}
+		field = direct
+	}
+	return reflect.ValueOf(getValue(field))
+}
+
 // isUnique is the validation function for validating if each array|slice|map value is unique
 func isUnique(fl FieldLevel) bool {
 	field := fl.Field()
 	param := fl.Param()
+
+	if !field.CanInterface() {
+		switch field.Kind() {
+		case reflect.Array, reflect.Slice, reflect.Map:
+			field = uniquePrivateCollection(fl, field)
+		}
+	}
 
 	// A named type keeps nil distinct from legitimate struct{} values.
 	type uniqueNilKey struct{}
