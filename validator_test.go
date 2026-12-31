@@ -9102,6 +9102,13 @@ func TestUrl(t *testing.T) {
 		expected bool
 	}{
 		{"http://foo.bar#com", true},
+		{"http://example#.com", false},
+		{"https://example#.com", false},
+		{"http://user:pass@example#.com", false},
+		{"http://example:8080#.com", false},
+		{"http://example#foo", true},
+		{"http://example.com#.section", true},
+		{"http://example/path#.com", true},
 		{"http://foobar.com", true},
 		{"https://foobar.com", true},
 		{"foobar.com", false},
@@ -9178,6 +9185,10 @@ func TestHttpUrl(t *testing.T) {
 		expected bool
 	}{
 		{"http://foo.bar#com", true},
+		{"http://example#.com", false},
+		{"https://example#.com", false},
+		{"http://example#foo", true},
+		{"http://example.com#.section", true},
 		{"http://foobar.com", true},
 		{"HTTP://foobar.com", true},
 		{"https://foobar.com", true},
@@ -9252,6 +9263,9 @@ func TestHttpsUrl(t *testing.T) {
 		expected bool
 	}{
 		{"https://foo.bar#com", true},
+		{"https://example#.com", false},
+		{"https://example#foo", true},
+		{"https://example.com#.section", true},
 		{"https://foobar.com", true},
 		{"HTTPS://foobar.com", true},
 		{"http://foobar.com", false},
