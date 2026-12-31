@@ -1759,6 +1759,20 @@ func isURL(fl FieldLevel) bool {
 			return false
 		}
 
+		// Reject malformed URLs such as "http://example#.com", where a
+		// dot-leading fragment immediately follows a single-label host.
+		// url.Parse treats ".com" as the fragment, so without this check
+		// the value is accepted even though the host has no TLD and the
+		// fragment looks like the displaced remainder of the host name.
+		// Single-label hosts with ordinary fragments (e.g.
+		// "http://example#foo") and dotted hosts with dot-leading
+		// fragments (e.g. "http://example.com#.section") remain valid.
+		if len(url.Host) > 0 && len(url.Path) == 0 && len(url.RawQuery) == 0 && strings.HasPrefix(url.Fragment, ".") {
+			if hostname := url.Hostname(); !strings.Contains(hostname, ".") && net.ParseIP(hostname) == nil {
+				return false
+			}
+		}
+
 		return true
 	}
 
