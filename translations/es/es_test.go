@@ -250,7 +250,7 @@ func TestTranslations(t *testing.T) {
 		},
 		{
 			ns:       "Test.CIDR",
-			expected: "CIDR debe contener una anotación válida del CIDR",
+			expected: "CIDR debe contener una notación CIDR válida",
 		},
 		{
 			ns:       "Test.CIDRv4",
@@ -386,7 +386,7 @@ func TestTranslations(t *testing.T) {
 		},
 		{
 			ns:       "Test.HSLAColorString",
-			expected: "HSLAColorString debe ser un color HSL válido",
+			expected: "HSLAColorString debe ser un color HSLA válido",
 		},
 		{
 			ns:       "Test.HexadecimalString",
@@ -666,5 +666,154 @@ func TestTranslations(t *testing.T) {
 
 		NotEqual(t, fe, nil)
 		Equal(t, tt.expected, fe.Translate(trans))
+	}
+}
+
+type invalidObject struct{}
+
+func (invalidObject) IsValid() bool {
+	return false
+}
+
+func TestConditionalAndFormatTranslations(t *testing.T) {
+	spa := spanish.New()
+	uni := ut.New(spa, spa)
+	trans, _ := uni.GetTranslator("es")
+
+	validate := validator.New()
+
+	err := RegisterDefaultTranslations(validate, trans)
+	Equal(t, err, nil)
+
+	type Test struct {
+		Other                      string
+		Empty                      string
+		Country                    string
+		RequiredUnless             string        `validate:"required_unless=Other x"`
+		RequiredWith               string        `validate:"required_with=Other"`
+		RequiredWithAll            string        `validate:"required_with_all=Other"`
+		RequiredWithout            string        `validate:"required_without=Empty"`
+		RequiredWithoutAll         string        `validate:"required_without_all=Empty"`
+		ExcludedIf                 string        `validate:"excluded_if=Other set"`
+		ExcludedUnless             string        `validate:"excluded_unless=Other x"`
+		ExcludedWith               string        `validate:"excluded_with=Other"`
+		ExcludedWithAll            string        `validate:"excluded_with_all=Other"`
+		ExcludedWithout            string        `validate:"excluded_without=Empty"`
+		ExcludedWithoutAll         string        `validate:"excluded_without_all=Empty"`
+		Isdefault                  string        `validate:"isdefault"`
+		Alphaspace                 string        `validate:"alphaspace"`
+		Alphanumspace              string        `validate:"alphanumspace"`
+		Alphaunicode               string        `validate:"alphaunicode"`
+		Alphanumunicode            string        `validate:"alphanumunicode"`
+		Startswith                 string        `validate:"startswith=ab"`
+		Endswith                   string        `validate:"endswith=ab"`
+		Startsnotwith              string        `validate:"startsnotwith=ab"`
+		Endsnotwith                string        `validate:"endsnotwith=ab"`
+		UrnRfc2141                 string        `validate:"urn_rfc2141"`
+		Uuid7                      string        `validate:"uuid7"`
+		Fqdn                       string        `validate:"fqdn"`
+		Cron                       string        `validate:"cron"`
+		Json                       string        `validate:"json"`
+		Jwt                        string        `validate:"jwt"`
+		Lowercase                  string        `validate:"lowercase"`
+		Uppercase                  string        `validate:"uppercase"`
+		Datetime                   string        `validate:"datetime=2006-01-02"`
+		Timezone                   string        `validate:"timezone"`
+		PostcodeIso3166Alpha2      string        `validate:"postcode_iso3166_alpha2=AR"`
+		PostcodeIso3166Alpha2Field string        `validate:"postcode_iso3166_alpha2_field=Country"`
+		Boolean                    string        `validate:"boolean"`
+		Cve                        string        `validate:"cve"`
+		Bcp47StrictLanguageTag     string        `validate:"bcp47_strict_language_tag"`
+		ValidateFn                 invalidObject `validate:"validateFn=IsValid"`
+	}
+
+	err = validate.Struct(Test{
+		Other:                      "set",
+		Country:                    "AR",
+		ExcludedIf:                 "a",
+		ExcludedUnless:             "a",
+		ExcludedWith:               "a",
+		ExcludedWithAll:            "a",
+		ExcludedWithout:            "a",
+		ExcludedWithoutAll:         "a",
+		Isdefault:                  "a",
+		Alphaspace:                 "a1",
+		Alphanumspace:              "a!",
+		Alphaunicode:               "ñ1",
+		Alphanumunicode:            "ñ!",
+		Startswith:                 "x",
+		Endswith:                   "x",
+		Startsnotwith:              "abx",
+		Endsnotwith:                "xab",
+		UrnRfc2141:                 "x",
+		Uuid7:                      "x",
+		Fqdn:                       "x",
+		Cron:                       "x",
+		Json:                       "x",
+		Jwt:                        "x",
+		Lowercase:                  "A",
+		Uppercase:                  "a",
+		Datetime:                   "x",
+		Timezone:                   "x",
+		PostcodeIso3166Alpha2:      "x",
+		PostcodeIso3166Alpha2Field: "x",
+		Boolean:                    "x",
+		Cve:                        "x",
+		Bcp47StrictLanguageTag:     "x",
+	})
+	NotEqual(t, err, nil)
+
+	errs, ok := err.(validator.ValidationErrors)
+	Equal(t, ok, true)
+
+	messages := make(map[string]string)
+	for _, fe := range errs {
+		messages[fe.Field()] = fe.Translate(trans)
+	}
+
+	tests := []struct {
+		field    string
+		expected string
+	}{
+		{field: "RequiredUnless", expected: "RequiredUnless es un campo requerido"},
+		{field: "RequiredWith", expected: "RequiredWith es un campo requerido"},
+		{field: "RequiredWithAll", expected: "RequiredWithAll es un campo requerido"},
+		{field: "RequiredWithout", expected: "RequiredWithout es un campo requerido"},
+		{field: "RequiredWithoutAll", expected: "RequiredWithoutAll es un campo requerido"},
+		{field: "ExcludedIf", expected: "ExcludedIf es un campo excluido"},
+		{field: "ExcludedUnless", expected: "ExcludedUnless es un campo excluido"},
+		{field: "ExcludedWith", expected: "ExcludedWith es un campo excluido"},
+		{field: "ExcludedWithAll", expected: "ExcludedWithAll es un campo excluido"},
+		{field: "ExcludedWithout", expected: "ExcludedWithout es un campo excluido"},
+		{field: "ExcludedWithoutAll", expected: "ExcludedWithoutAll es un campo excluido"},
+		{field: "Isdefault", expected: "Isdefault debe tener el valor por defecto"},
+		{field: "Alphaspace", expected: "Alphaspace sólo puede contener caracteres alfabéticos y espacios"},
+		{field: "Alphanumspace", expected: "Alphanumspace sólo puede contener caracteres alfanuméricos y espacios"},
+		{field: "Alphaunicode", expected: "Alphaunicode sólo puede contener caracteres alfabéticos unicode"},
+		{field: "Alphanumunicode", expected: "Alphanumunicode sólo puede contener caracteres alfanuméricos unicode"},
+		{field: "Startswith", expected: "Startswith debe comenzar con 'ab'"},
+		{field: "Endswith", expected: "Endswith debe terminar con 'ab'"},
+		{field: "Startsnotwith", expected: "Startsnotwith no debe comenzar con 'ab'"},
+		{field: "Endsnotwith", expected: "Endsnotwith no debe terminar con 'ab'"},
+		{field: "UrnRfc2141", expected: "UrnRfc2141 debe ser una URN RFC 2141 válida"},
+		{field: "Uuid7", expected: "Uuid7 debe ser una versión válida 7 UUID"},
+		{field: "Fqdn", expected: "Fqdn debe ser un FQDN válido"},
+		{field: "Cron", expected: "Cron debe ser una expresión cron válida"},
+		{field: "Json", expected: "Json debe ser una cadena JSON válida"},
+		{field: "Jwt", expected: "Jwt debe ser una cadena JWT válida"},
+		{field: "Lowercase", expected: "Lowercase debe ser una cadena en minúsculas"},
+		{field: "Uppercase", expected: "Uppercase debe ser una cadena en mayúsculas"},
+		{field: "Datetime", expected: "Datetime no coincide con el formato 2006-01-02"},
+		{field: "Timezone", expected: "Timezone debe ser una zona horaria válida"},
+		{field: "PostcodeIso3166Alpha2", expected: "PostcodeIso3166Alpha2 no coincide con el formato de código postal del país AR"},
+		{field: "PostcodeIso3166Alpha2Field", expected: "PostcodeIso3166Alpha2Field no coincide con el formato de código postal del país indicado en el campo Country"},
+		{field: "Boolean", expected: "Boolean debe ser un valor booleano válido"},
+		{field: "Cve", expected: "Cve debe ser un identificador CVE válido"},
+		{field: "Bcp47StrictLanguageTag", expected: "Bcp47StrictLanguageTag debe ser una etiqueta de idioma BCP 47 válida"},
+		{field: "ValidateFn", expected: "ValidateFn debe ser un objeto válido"},
+	}
+
+	for _, tt := range tests {
+		Equal(t, messages[tt.field], tt.expected)
 	}
 }
