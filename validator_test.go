@@ -2137,6 +2137,53 @@ func TestCrossStructEqFieldValidation(t *testing.T) {
 	Equal(t, errs, nil)
 }
 
+func TestFieldExistsValidation(t *testing.T) {
+	validate := New()
+	err := validate.RegisterValidation("field_exists", func(fl FieldLevel) bool {
+		_, _, _, found := fl.GetStructFieldOKAdvanced2(fl.Parent(), fl.Field().String())
+		return found
+	})
+	Equal(t, err, nil)
+
+	type Lookup struct {
+		Items  [1][]string
+		Labels map[string]string
+		Path   string `validate:"field_exists"`
+	}
+
+	for _, tc := range []struct {
+		path  string
+		valid bool
+	}{
+		{"Items[0]", true},
+		{"Items[0][0]", true},
+		{"Items[invalid]", false},
+		{"Items[0][]", false},
+		{"Items[-1]", false},
+		{"Items[0][-1]", false},
+		{"Items[0", false},
+		{"Items[0].Name", false},
+		{"Items[0][1]", false},
+		{"Labels[key]", true},
+		{"Labels[]", true},
+		{"Labels[key", false},
+		{"Labels.key]", false},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			err := validate.Struct(Lookup{
+				Items:  [1][]string{{"first"}},
+				Labels: map[string]string{"key": "value", "": "empty"},
+				Path:   tc.path,
+			})
+			if tc.valid {
+				Equal(t, err, nil)
+			} else {
+				AssertError(t, err, "Lookup.Path", "Lookup.Path", "Path", "Path", "field_exists")
+			}
+		})
+	}
+}
+
 func TestCrossNamespaceFieldValidation(t *testing.T) {
 	type SliceStruct struct {
 		Name string
