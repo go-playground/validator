@@ -16442,6 +16442,45 @@ func TestEINStringValidation(t *testing.T) {
 	}
 }
 
+func TestUniquePrivateCollections(t *testing.T) {
+	type item struct{ ID int }
+	type batch struct {
+		tags   []string         `validate:"unique"`
+		flags  [2]bool          `validate:"unique"`
+		values map[string][]int `validate:"unique"`
+		items  []item           `validate:"unique=ID"`
+	}
+
+	valid := batch{
+		tags:   []string{"a", "b"},
+		flags:  [2]bool{false, true},
+		values: map[string][]int{"a": {1}, "b": {2}},
+		items:  []item{{1}, {2}},
+	}
+	invalid := batch{
+		tags:   []string{"a", "a"},
+		flags:  [2]bool{true, true},
+		values: map[string][]int{"a": {1}, "b": {1}},
+		items:  []item{{1}, {1}},
+	}
+
+	Equal(t, New().Struct(invalid), nil)
+	validate := New(WithPrivateFieldValidation())
+	Equal(t, validate.Struct(valid), nil)
+	Equal(t, validate.Struct(&valid), nil)
+	for _, input := range []any{invalid, &invalid} {
+		err := validate.Struct(input)
+		NotEqual(t, err, nil)
+		errs := err.(ValidationErrors)
+		Equal(t, len(errs), 4)
+		for i, name := range []string{"tags", "flags", "values", "items"} {
+			Equal(t, errs[i].StructField(), name)
+			Equal(t, errs[i].Tag(), "unique")
+			Equal(t, errs[i].Kind(), reflect.TypeOf(invalid).Field(i).Type.Kind())
+		}
+	}
+}
+
 func TestPrivateFieldsStruct(t *testing.T) {
 	type tc struct {
 		stct     interface{}
