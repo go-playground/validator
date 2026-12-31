@@ -1008,7 +1008,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 		},
 		{
 			tag:         "hsla",
-			translation: "{0} debe ser un color HSL válido",
+			translation: "{0} debe ser un color HSLA válido",
 			override:    false,
 		},
 		{
@@ -1203,7 +1203,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 		},
 		{
 			tag:         "cidr",
-			translation: "{0} debe contener una anotación válida del CIDR",
+			translation: "{0} debe contener una notación CIDR válida",
 			override:    false,
 		},
 		{
@@ -1302,6 +1302,249 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 		{
 			tag:         "mimetype",
 			translation: "{0} debe ser un tipo MIME válido",
+			override:    false,
+		},
+		{
+			tag:         "required_unless",
+			translation: "{0} es un campo requerido",
+			override:    false,
+		},
+		{
+			tag:         "required_with",
+			translation: "{0} es un campo requerido",
+			override:    false,
+		},
+		{
+			tag:         "required_with_all",
+			translation: "{0} es un campo requerido",
+			override:    false,
+		},
+		{
+			tag:         "required_without",
+			translation: "{0} es un campo requerido",
+			override:    false,
+		},
+		{
+			tag:         "required_without_all",
+			translation: "{0} es un campo requerido",
+			override:    false,
+		},
+		{
+			tag:         "excluded_if",
+			translation: "{0} es un campo excluido",
+			override:    false,
+		},
+		{
+			tag:         "excluded_unless",
+			translation: "{0} es un campo excluido",
+			override:    false,
+		},
+		{
+			tag:         "excluded_with",
+			translation: "{0} es un campo excluido",
+			override:    false,
+		},
+		{
+			tag:         "excluded_with_all",
+			translation: "{0} es un campo excluido",
+			override:    false,
+		},
+		{
+			tag:         "excluded_without",
+			translation: "{0} es un campo excluido",
+			override:    false,
+		},
+		{
+			tag:         "excluded_without_all",
+			translation: "{0} es un campo excluido",
+			override:    false,
+		},
+		{
+			tag:         "isdefault",
+			translation: "{0} debe tener el valor por defecto",
+			override:    false,
+		},
+		{
+			tag:         "alphaspace",
+			translation: "{0} sólo puede contener caracteres alfabéticos y espacios",
+			override:    false,
+		},
+		{
+			tag:         "alphanumspace",
+			translation: "{0} sólo puede contener caracteres alfanuméricos y espacios",
+			override:    false,
+		},
+		{
+			tag:         "alphaunicode",
+			translation: "{0} sólo puede contener caracteres alfabéticos unicode",
+			override:    false,
+		},
+		{
+			tag:         "alphanumunicode",
+			translation: "{0} sólo puede contener caracteres alfanuméricos unicode",
+			override:    false,
+		},
+		{
+			tag:         "startswith",
+			translation: "{0} debe comenzar con '{1}'",
+			override:    false,
+			customTransFunc: func(ut ut.Translator, fe validator.FieldError) string {
+				t, err := ut.T(fe.Tag(), fe.Field(), fe.Param())
+				if err != nil {
+					log.Printf("warning: error translating FieldError: %#v", fe)
+					return fe.(error).Error()
+				}
+
+				return t
+			},
+		},
+		{
+			tag:         "endswith",
+			translation: "{0} debe terminar con '{1}'",
+			override:    false,
+			customTransFunc: func(ut ut.Translator, fe validator.FieldError) string {
+				t, err := ut.T(fe.Tag(), fe.Field(), fe.Param())
+				if err != nil {
+					log.Printf("warning: error translating FieldError: %#v", fe)
+					return fe.(error).Error()
+				}
+
+				return t
+			},
+		},
+		{
+			tag:         "startsnotwith",
+			translation: "{0} no debe comenzar con '{1}'",
+			override:    false,
+			customTransFunc: func(ut ut.Translator, fe validator.FieldError) string {
+				t, err := ut.T(fe.Tag(), fe.Field(), fe.Param())
+				if err != nil {
+					log.Printf("warning: error translating FieldError: %#v", fe)
+					return fe.(error).Error()
+				}
+
+				return t
+			},
+		},
+		{
+			tag:         "endsnotwith",
+			translation: "{0} no debe terminar con '{1}'",
+			override:    false,
+			customTransFunc: func(ut ut.Translator, fe validator.FieldError) string {
+				t, err := ut.T(fe.Tag(), fe.Field(), fe.Param())
+				if err != nil {
+					log.Printf("warning: error translating FieldError: %#v", fe)
+					return fe.(error).Error()
+				}
+
+				return t
+			},
+		},
+		{
+			tag:         "urn_rfc2141",
+			translation: "{0} debe ser una URN RFC 2141 válida",
+			override:    false,
+		},
+		{
+			tag:         "uuid7",
+			translation: "{0} debe ser una versión válida 7 UUID",
+			override:    false,
+		},
+		{
+			tag:         "fqdn",
+			translation: "{0} debe ser un FQDN válido",
+			override:    false,
+		},
+		{
+			tag:         "cron",
+			translation: "{0} debe ser una expresión cron válida",
+			override:    false,
+		},
+		{
+			tag:         "json",
+			translation: "{0} debe ser una cadena JSON válida",
+			override:    false,
+		},
+		{
+			tag:         "jwt",
+			translation: "{0} debe ser una cadena JWT válida",
+			override:    false,
+		},
+		{
+			tag:         "lowercase",
+			translation: "{0} debe ser una cadena en minúsculas",
+			override:    false,
+		},
+		{
+			tag:         "uppercase",
+			translation: "{0} debe ser una cadena en mayúsculas",
+			override:    false,
+		},
+		{
+			tag:         "datetime",
+			translation: "{0} no coincide con el formato {1}",
+			override:    false,
+			customTransFunc: func(ut ut.Translator, fe validator.FieldError) string {
+				t, err := ut.T(fe.Tag(), fe.Field(), fe.Param())
+				if err != nil {
+					log.Printf("warning: error translating FieldError: %#v", fe)
+					return fe.(error).Error()
+				}
+
+				return t
+			},
+		},
+		{
+			tag:         "timezone",
+			translation: "{0} debe ser una zona horaria válida",
+			override:    false,
+		},
+		{
+			tag:         "postcode_iso3166_alpha2",
+			translation: "{0} no coincide con el formato de código postal del país {1}",
+			override:    false,
+			customTransFunc: func(ut ut.Translator, fe validator.FieldError) string {
+				t, err := ut.T(fe.Tag(), fe.Field(), fe.Param())
+				if err != nil {
+					log.Printf("warning: error translating FieldError: %#v", fe)
+					return fe.(error).Error()
+				}
+
+				return t
+			},
+		},
+		{
+			tag:         "postcode_iso3166_alpha2_field",
+			translation: "{0} no coincide con el formato de código postal del país indicado en el campo {1}",
+			override:    false,
+			customTransFunc: func(ut ut.Translator, fe validator.FieldError) string {
+				t, err := ut.T(fe.Tag(), fe.Field(), fe.Param())
+				if err != nil {
+					log.Printf("warning: error translating FieldError: %#v", fe)
+					return fe.(error).Error()
+				}
+
+				return t
+			},
+		},
+		{
+			tag:         "boolean",
+			translation: "{0} debe ser un valor booleano válido",
+			override:    false,
+		},
+		{
+			tag:         "cve",
+			translation: "{0} debe ser un identificador CVE válido",
+			override:    false,
+		},
+		{
+			tag:         "bcp47_strict_language_tag",
+			translation: "{0} debe ser una etiqueta de idioma BCP 47 válida",
+			override:    false,
+		},
+		{
+			tag:         "validateFn",
+			translation: "{0} debe ser un objeto válido",
 			override:    false,
 		},
 	}
