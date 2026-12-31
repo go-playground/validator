@@ -17844,6 +17844,28 @@ func TestFilePathAndDirPathTrailingSeparator(t *testing.T) {
 	// A non-existent path with trailing separator is a valid dirpath.
 	errs = validate.Var(missing+sep, "dirpath")
 	Equal(t, errs, nil)
+
+	// Windows also accepts a slash. On Unix a backslash is part of the filename.
+	if runtime.GOOS == "windows" {
+		if err := validate.Var(missing+"/", "filepath"); err == nil {
+			t.Error("filepath accepted a missing path ending in /")
+		}
+		if err := validate.Var(missing+"/", "dirpath"); err != nil {
+			t.Errorf("dirpath rejected a missing path ending in /: %v", err)
+		}
+
+		// Stat can still identify an existing file with a trailing separator.
+		for _, suffix := range []string{"/", "\\"} {
+			path := filepath.Join("testdata", "a.go") + suffix
+			if err := validate.Var(path, "dirpath"); err == nil {
+				t.Errorf("dirpath accepted the existing file %q", path)
+			}
+			Equal(t, validate.Var(path, "filepath"), nil)
+		}
+	} else {
+		Equal(t, validate.Var(missing+"\\", "filepath"), nil)
+		AssertError(t, validate.Var(missing+"\\", "dirpath"), "", "", "", "", "dirpath")
+	}
 }
 
 func TestFieldLevelGetStructFieldOK2(t *testing.T) {

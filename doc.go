@@ -1459,9 +1459,10 @@ This is done using os.Stat, which is a platform independent function.
 
 This validates that a string value contains a valid directory path without
 requiring the directory to exist. An existing directory is accepted with or
-without a trailing separator, as determined by os.Stat.
-If the directory does not exist, the path must end with os.PathSeparator;
-otherwise it is rejected because it cannot be distinguished from a file path.
+without a trailing separator. If os.Stat identifies a file, the path is rejected.
+If the directory does not exist, the path must end with a separator recognized
+by os.IsPathSeparator (either / or \ on Windows). Otherwise it cannot be
+distinguished from a file path.
 For example, filepath.Join("parent", "new-directory") + string(os.PathSeparator)
 can be used to validate a directory path before creating it.
 
