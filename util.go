@@ -161,18 +161,17 @@ BEGIN:
 		goto BEGIN
 
 	case reflect.Map:
-		idx := strings.Index(namespace, leftBracket) + 1
-		idx2 := strings.Index(namespace, rightBracket)
-
-		endIdx := idx2
+		endIdx := strings.Index(namespace, rightBracket)
+		if !strings.HasPrefix(namespace, leftBracket) || endIdx < 1 {
+			return
+		}
+		key := namespace[1:endIdx]
 
 		if endIdx+1 < len(namespace) {
 			if namespace[endIdx+1:endIdx+2] == namespaceSeparator {
 				endIdx++
 			}
 		}
-
-		key := namespace[idx:idx2]
 
 		switch current.Type().Key().Kind() {
 		case reflect.Int:
