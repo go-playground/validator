@@ -91,6 +91,10 @@ func TestTranslations(t *testing.T) {
 		URL               string    `validate:"url"`
 		URI               string    `validate:"uri"`
 		Base64            string    `validate:"base64"`
+		StartsWith        string    `validate:"startswith=été"`
+		EndsWith          string    `validate:"endswith=été"`
+		StartsNotWith     string    `validate:"startsnotwith=été"`
+		EndsNotWith       string    `validate:"endsnotwith=été"`
 		Contains          string    `validate:"contains=purpose"`
 		ContainsAny       string    `validate:"containsany=!@#$"`
 		Excludes          string    `validate:"excludes=text"`
@@ -174,6 +178,8 @@ func TestTranslations(t *testing.T) {
 	test.NumericString = "12E.00"
 	test.NumberString = "12E"
 
+	test.StartsNotWith = "été indien"
+	test.EndsNotWith = "en été"
 	test.Excludes = "this is some test text"
 	test.ExcludesAll = "This is Great!"
 	test.ExcludesRune = "Love it ☻"
@@ -328,6 +334,22 @@ func TestTranslations(t *testing.T) {
 		{
 			ns:       "Test.ISSN",
 			expected: "ISSN doit être un numéro ISSN valid",
+		},
+		{
+			ns:       "Test.StartsWith",
+			expected: "StartsWith doit commencer par 'été'",
+		},
+		{
+			ns:       "Test.EndsWith",
+			expected: "EndsWith doit se terminer par 'été'",
+		},
+		{
+			ns:       "Test.StartsNotWith",
+			expected: "StartsNotWith ne doit pas commencer par 'été'",
+		},
+		{
+			ns:       "Test.EndsNotWith",
+			expected: "EndsNotWith ne doit pas se terminer par 'été'",
 		},
 		{
 			ns:       "Test.Excludes",
