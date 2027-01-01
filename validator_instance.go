@@ -156,6 +156,8 @@ func New(options ...Option) *Validate {
 }
 
 // SetTagName allows for changing of the default tag name of 'validate'
+//
+// NOTE: this method is not thread-safe it is intended that these all be registered prior to any validation
 func (v *Validate) SetTagName(name string) {
 	v.tagName = name
 }
@@ -208,6 +210,8 @@ func (v *Validate) ValidateMap(data map[string]interface{}, rules map[string]int
 //	    }
 //	    return name
 //	})
+//
+// NOTE: this method is not thread-safe it is intended that these all be registered prior to any validation
 func (v *Validate) RegisterTagNameFunc(fn TagNameFunc) {
 	v.tagNameFunc = fn
 	v.hasTagNameFunc = true
@@ -224,6 +228,10 @@ func (v *Validate) RegisterValidation(tag string, fn Func, callValidationEvenIfN
 
 // RegisterValidationCtx does the same as RegisterValidation on accepts a FuncCtx validation
 // allowing context.Context validation support.
+//
+// NOTES:
+// - if the key already exists, the previous validation function will be replaced.
+// - this method is not thread-safe it is intended that these all be registered prior to any validation
 func (v *Validate) RegisterValidationCtx(tag string, fn FuncCtx, callValidationEvenIfNull ...bool) error {
 	var nilCheckable bool
 	if len(callValidationEvenIfNull) > 0 {
@@ -319,6 +327,8 @@ func (v *Validate) RegisterCustomTypeFunc(fn CustomTypeFunc, types ...interface{
 }
 
 // RegisterTranslation registers translations against the provided tag.
+//
+// NOTE: this method is not thread-safe it is intended that these all be registered prior to any validation
 func (v *Validate) RegisterTranslation(tag string, trans ut.Translator, registerFn RegisterTranslationsFunc, translationFn TranslationFunc) (err error) {
 	if v.transTagFunc == nil {
 		v.transTagFunc = make(map[ut.Translator]map[string]TranslationFunc)
