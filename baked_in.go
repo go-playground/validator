@@ -473,6 +473,9 @@ func isUnique(fl FieldLevel) bool {
 			if param == "" {
 				var key interface{}
 
+				if elem.Kind() == reflect.Interface && elem.Elem().Kind() == reflect.Pointer {
+					elem = elem.Elem()
+				}
 				if elem.Kind() == reflect.Ptr {
 					if elem.IsNil() {
 						key = nilKey
@@ -512,6 +515,9 @@ func isUnique(fl FieldLevel) bool {
 
 			var key interface{}
 
+			if sf.Kind() == reflect.Interface && sf.Elem().Kind() == reflect.Pointer {
+				sf = sf.Elem()
+			}
 			if sf.Kind() == reflect.Ptr {
 				if sf.IsNil() {
 					key = nilKey
@@ -537,7 +543,10 @@ func isUnique(fl FieldLevel) bool {
 
 			var key interface{}
 
-			if val.Kind() == reflect.Ptr {
+			if val.Kind() == reflect.Interface && val.Elem().Kind() == reflect.Pointer {
+				val = val.Elem()
+			}
+			if val.Kind() == reflect.Pointer {
 				if val.IsNil() {
 					key = nilKey
 				} else {
