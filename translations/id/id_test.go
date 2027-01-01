@@ -148,11 +148,11 @@ func TestFieldTagsTranslations(t *testing.T) {
 		},
 		{
 			ns:       "TestFieldTags.NeCSFieldString",
-			expected: "NeCSFieldString tidak sama dengan Inner.NeCSFieldString",
+			expected: "NeCSFieldString tidak boleh sama dengan Inner.NeCSFieldString",
 		},
 		{
 			ns:       "TestFieldTags.NeFieldString",
-			expected: "NeFieldString tidak sama dengan NeString",
+			expected: "NeFieldString tidak boleh sama dengan NeString",
 		},
 		{
 			ns:       "TestFieldTags.GtCSFieldString",
@@ -466,7 +466,7 @@ func TestStringTagsTranslations(t *testing.T) {
 	}{
 		{
 			ns:       "TestStringTags.Alpha",
-			expected: "Alpha hanya dapat berisi karakter alfanumerik",
+			expected: "Alpha hanya dapat berisi karakter alfabet",
 		},
 		{
 			ns:       "TestStringTags.Alphaspace",
@@ -486,7 +486,7 @@ func TestStringTagsTranslations(t *testing.T) {
 		},
 		{
 			ns:       "TestStringTags.AlphaUni",
-			expected: "AlphaUni hanya boleh berisi karakter alfanumerik unicode",
+			expected: "AlphaUni hanya boleh berisi karakter alfabet unicode",
 		},
 		{
 			ns:       "TestStringTags.ASCII",
@@ -1037,15 +1037,15 @@ func TestComparisonTagsTranslations(t *testing.T) {
 		},
 		{
 			ns:       "TestComparisonTags.NeString",
-			expected: "NeString tidak sama dengan test",
+			expected: "NeString tidak boleh sama dengan test",
 		},
 		{
 			ns:       "TestComparisonTags.NeNumber",
-			expected: "NeNumber tidak sama dengan 10",
+			expected: "NeNumber tidak boleh sama dengan 10",
 		},
 		{
 			ns:       "TestComparisonTags.NeIgnoreCase",
-			expected: "NeIgnoreCase tidak sama dengan Test (tidak case-sensitive)",
+			expected: "NeIgnoreCase tidak boleh sama dengan Test (tidak case-sensitive)",
 		},
 		{
 			ns:       "TestComparisonTags.GtString",
