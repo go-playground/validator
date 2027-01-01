@@ -138,13 +138,13 @@ func (v *validate) traverseField(ctx context.Context, parent reflect.Value, curr
 				return
 			}
 
-			v.str1 = appendAltName(ns, cf.altName)
-			if v.v.hasTagNameFunc {
-				v.str2 = string(append(structNs, cf.name...))
-			} else {
-				v.str2 = v.str1
-			}
-			if !ct.runValidationWhenNil {
+			if !ct.runValidationWhenNil && !orBlockHasNilValidation(ct) {
+				v.str1 = appendAltName(ns, cf.altName)
+				if v.v.hasTagNameFunc {
+					v.str2 = string(append(structNs, cf.name...))
+				} else {
+					v.str2 = v.str1
+				}
 				v.errs = append(v.errs,
 					&fieldError{
 						v:              v.v,
@@ -182,6 +182,9 @@ func (v *validate) traverseField(ctx context.Context, parent reflect.Value, curr
 
 	typ = current.Type()
 
+	// set once an 'or' block has passed on a nil pointer or interface
+	var nilPassedOr bool
+
 OUTER:
 	for {
 		if ct == nil || !ct.hasTag || (isNestedStruct && len(cf.name) == 0) {
@@ -200,6 +203,33 @@ OUTER:
 
 				v.validateStruct(ctx, parent, current, typ, ns, structNs, ct)
 			}
+			return
+		}
+
+		// a nil value can't be passed to a tag that isn't nil-checkable, so it fails
+		// that tag, the same as when the tag is the first one of the field
+		if nilPassedOr && !ct.runValidationWhenNil && (ct.typeof == typeDefault || ct.typeof == typeDive) {
+			v.str1 = appendAltName(ns, cf.altName)
+			if v.v.hasTagNameFunc {
+				v.str2 = string(append(structNs, cf.name...))
+			} else {
+				v.str2 = v.str1
+			}
+			v.errs = append(v.errs,
+				&fieldError{
+					v:              v.v,
+					tag:            ct.aliasTag,
+					actualTag:      ct.tag,
+					ns:             v.str1,
+					structNs:       v.str2,
+					fieldLen:       uint8(len(cf.altName)),
+					structfieldLen: uint8(len(cf.name)),
+					value:          getValue(current),
+					param:          ct.param,
+					kind:           kind,
+					typ:            typ,
+				},
+			)
 			return
 		}
 
@@ -372,33 +402,37 @@ OUTER:
 			v.misc = v.misc[0:0]
 
 			for {
-				// set Field Level fields
-				v.slflParent = parent
-				v.flField = current
-				v.cf = cf
-				v.ct = ct
+				if (kind != reflect.Ptr && kind != reflect.Interface && kind != reflect.Invalid) || ct.runValidationWhenNil {
+					// set Field Level fields
+					v.slflParent = parent
+					v.flField = current
+					v.cf = cf
+					v.ct = ct
 
-				if ct.fn(ctx, v) {
-					if ct.isBlockEnd {
-						ct = ct.next
-						continue OUTER
-					}
-
-					// drain rest of the 'or' values, then continue or leave
-					for {
-						ct = ct.next
-
-						if ct == nil {
-							continue OUTER
-						}
-
-						if ct.typeof != typeOr {
-							continue OUTER
-						}
+					if ct.fn(ctx, v) {
+						nilPassedOr = kind == reflect.Ptr || kind == reflect.Interface
 
 						if ct.isBlockEnd {
 							ct = ct.next
 							continue OUTER
+						}
+
+						// drain rest of the 'or' values, then continue or leave
+						for {
+							ct = ct.next
+
+							if ct == nil {
+								continue OUTER
+							}
+
+							if ct.typeof != typeOr {
+								continue OUTER
+							}
+
+							if ct.isBlockEnd {
+								ct = ct.next
+								continue OUTER
+							}
 						}
 					}
 				}
@@ -501,6 +535,23 @@ OUTER:
 			ct = ct.next
 		}
 	}
+}
+
+func orBlockHasNilValidation(ct *cTag) bool {
+	if ct.typeof != typeOr {
+		return false
+	}
+
+	for ; ct != nil && ct.typeof == typeOr; ct = ct.next {
+		if ct.runValidationWhenNil {
+			return true
+		}
+		if ct.isBlockEnd {
+			break
+		}
+	}
+
+	return false
 }
 
 func appendAltName(ns []byte, altName string) string {
