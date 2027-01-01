@@ -267,6 +267,9 @@ func (fe *fieldError) Translate(ut ut.Translator) string {
 		if !ok {
 			return fe.Error()
 		}
+		fallback := *fe
+		fallback.tag = fe.actualTag
+		return fn(ut, &fallback)
 	}
 
 	return fn(ut, fe)
