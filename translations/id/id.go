@@ -98,14 +98,14 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 		},
 		{
 			tag:             "necsfield",
-			translation:     "{0} tidak sama dengan {1}",
+			translation:     "{0} tidak boleh sama dengan {1}",
 			override:        false,
 			customTransFunc: translateFuncWithParam,
 		},
 
 		{
 			tag:             "nefield",
-			translation:     "{0} tidak sama dengan {1}",
+			translation:     "{0} tidak boleh sama dengan {1}",
 			override:        false,
 			customTransFunc: translateFuncWithParam,
 		},
@@ -250,7 +250,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 		// Strings Tags
 		{
 			tag:         "alpha",
-			translation: "{0} hanya dapat berisi karakter alfanumerik",
+			translation: "{0} hanya dapat berisi karakter alfabet",
 			override:    false,
 		},
 		{
@@ -275,7 +275,7 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 		},
 		{
 			tag:         "alphaunicode",
-			translation: "{0} hanya boleh berisi karakter alfanumerik unicode",
+			translation: "{0} hanya boleh berisi karakter alfabet unicode",
 			override:    false,
 		},
 		{
@@ -1150,13 +1150,13 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 		},
 		{
 			tag:             "ne",
-			translation:     "{0} tidak sama dengan {1}",
+			translation:     "{0} tidak boleh sama dengan {1}",
 			override:        false,
 			customTransFunc: translateFuncWithParam,
 		},
 		{
 			tag:             "ne_ignore_case",
-			translation:     "{0} tidak sama dengan {1} (tidak case-sensitive)",
+			translation:     "{0} tidak boleh sama dengan {1} (tidak case-sensitive)",
 			override:        false,
 			customTransFunc: translateFuncWithParam,
 		},
