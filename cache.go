@@ -25,9 +25,10 @@ const (
 )
 
 const (
-	invalidValidation   = "Invalid validation tag on field '%s'"
-	undefinedValidation = "Undefined validation function '%s' on field '%s'"
-	keysTagNotDefined   = "'" + endKeysTag + "' tag encountered without a corresponding '" + keysTag + "' tag"
+	invalidValidation    = "Invalid validation tag on field '%s'"
+	undefinedValidation  = "Undefined validation function '%s' on field '%s'"
+	keysTagNotDefined    = "'" + endKeysTag + "' tag encountered without a corresponding '" + keysTag + "' tag"
+	endKeysTagNotDefined = "'" + keysTag + "' tag encountered without a corresponding '" + endKeysTag + "' tag"
 )
 
 type structCache struct {
@@ -229,6 +230,10 @@ func (v *Validate) parseFieldTagsRecursive(tag string, fieldName string, alias s
 				if tags[i] == endKeysTag {
 					break
 				}
+			}
+
+			if len(b) == 0 {
+				panic(endKeysTagNotDefined)
 			}
 
 			current.keys, _ = v.parseFieldTagsRecursive(string(b[:len(b)-1]), fieldName, "", false)
