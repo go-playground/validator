@@ -10764,6 +10764,7 @@ func TestTranslations(t *testing.T) {
 	fr, _ := uni.GetTranslator("fr")
 
 	validate := New()
+	validate.RegisterAlias("contact", "required,email")
 	err := validate.RegisterTranslation("required", trans,
 		func(ut ut.Translator) (err error) {
 			// using this stype because multiple translation may have to be added for the full translation
@@ -10839,6 +10840,21 @@ func TestTranslations(t *testing.T) {
 	v, ok = terrs["Test.Value"]
 	Equal(t, ok, true)
 	Equal(t, v, fmt.Sprintf("%s est un champ obligatoire", fe.Field()))
+
+	err = validate.Struct(struct {
+		Email string `validate:"contact"`
+	}{})
+	fe = err.(ValidationErrors)[0]
+	Equal(t, fe.Translate(trans), "Email is a required field")
+	Equal(t, fe.Translate(fr), "Email est un champ obligatoire")
+	Equal(t, fe.Tag(), "contact")
+
+	err = validate.RegisterTranslation("contact", trans,
+		func(ut.Translator) error { return nil },
+		func(_ ut.Translator, fe FieldError) string { return fe.Tag() },
+	)
+	Equal(t, err, nil)
+	Equal(t, fe.Translate(trans), "contact")
 
 	type Test2 struct {
 		Value string `validate:"gt=1"`
