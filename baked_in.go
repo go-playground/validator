@@ -2436,6 +2436,10 @@ func isGteField(fl FieldLevel) bool {
 
 		return field.Float() >= currentField.Float()
 
+	case reflect.Slice, reflect.Map, reflect.Array:
+
+		return int64(field.Len()) >= int64(currentField.Len())
+
 	case reflect.Struct:
 
 		fieldType := field.Type()
@@ -2479,6 +2483,10 @@ func isGtField(fl FieldLevel) bool {
 	case reflect.Float32, reflect.Float64:
 
 		return field.Float() > currentField.Float()
+
+	case reflect.Slice, reflect.Map, reflect.Array:
+
+		return int64(field.Len()) > int64(currentField.Len())
 
 	case reflect.Struct:
 
@@ -2664,6 +2672,10 @@ func isLteField(fl FieldLevel) bool {
 
 		return field.Float() <= currentField.Float()
 
+	case reflect.Slice, reflect.Map, reflect.Array:
+
+		return int64(field.Len()) <= int64(currentField.Len())
+
 	case reflect.Struct:
 
 		fieldType := field.Type()
@@ -2707,6 +2719,10 @@ func isLtField(fl FieldLevel) bool {
 	case reflect.Float32, reflect.Float64:
 
 		return field.Float() < currentField.Float()
+
+	case reflect.Slice, reflect.Map, reflect.Array:
+
+		return int64(field.Len()) < int64(currentField.Len())
 
 	case reflect.Struct:
 
