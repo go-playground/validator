@@ -671,3 +671,12 @@ func TestTranslations(t *testing.T) {
 		Equal(t, tt.expected, fe.Translate(trans))
 	}
 }
+
+func TestTranslateWithParamMissingTranslation(t *testing.T) {
+	fre := french.New()
+	trans, _ := ut.New(fre, fre).GetTranslator("fr")
+	// Without a registered message, preserve the original validation error.
+	err := validator.New().Var("hiver", "startswith=été")
+	fe := err.(validator.ValidationErrors)[0]
+	Equal(t, fe.Error(), translateWithParam(trans, fe))
+}
