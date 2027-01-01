@@ -11741,6 +11741,8 @@ func TestUniqueValidation(t *testing.T) {
 		{[2]*string{stringPtr("a"), stringPtr("a")}, false},
 		{[2]*float64{float64Ptr(1), float64Ptr(1)}, false},
 		{[2]*int{intPtr(1), intPtr(1)}, false},
+		{[2]interface{}{stringPtr("a"), stringPtr("a")}, false},
+		{[2]interface{}{stringPtr("a"), stringPtr("b")}, true},
 		// Slices
 		{[]string{"a", "b"}, true},
 		{[]int{1, 2}, true},
@@ -11758,6 +11760,12 @@ func TestUniqueValidation(t *testing.T) {
 		{[]*string{stringPtr("a"), stringPtr("a")}, false},
 		{[]*float64{float64Ptr(1), float64Ptr(1)}, false},
 		{[]*int{intPtr(1), intPtr(1)}, false},
+		{[]interface{}{stringPtr("a"), stringPtr("a")}, false},
+		{[]interface{}{stringPtr("a"), stringPtr("b")}, true},
+		{[]interface{}{nil, nil}, false},
+		{[]interface{}{nil, (*string)(nil)}, true},
+		{[]interface{}{(*string)(nil), (*string)(nil)}, false},
+		{[]interface{}{nil, stringPtr("a")}, true},
 		// Maps
 		{map[string]string{"one": "a", "two": "b"}, true},
 		{map[string]int{"one": 1, "two": 2}, true},
@@ -11771,6 +11779,8 @@ func TestUniqueValidation(t *testing.T) {
 		{map[string]interface{}{"one": "a", "two": 1, "three": "b", "four": 1}, false},
 		{map[string]*string{"one": stringPtr("a"), "two": stringPtr("a")}, false},
 		{map[string]*string{"one": stringPtr("a"), "two": stringPtr("b")}, true},
+		{map[string]interface{}{"one": stringPtr("a"), "two": stringPtr("a")}, false},
+		{map[string]interface{}{"one": stringPtr("a"), "two": stringPtr("b")}, true},
 		{map[string]*int{"one": intPtr(1), "two": intPtr(1)}, false},
 		{map[string]*int{"one": intPtr(1), "two": intPtr(2)}, true},
 		{map[string]*float64{"one": float64Ptr(1.1), "two": float64Ptr(1.1)}, false},
@@ -11918,6 +11928,48 @@ func TestUniqueValidationStructPtrSlice(t *testing.T) {
 		}
 	}
 	PanicMatches(t, func() { _ = validate.Var(testStructs, "unique=C") }, "Bad field name C")
+}
+
+func TestUniqueValidationInterfaceFieldPointers(t *testing.T) {
+	type item struct {
+		Value interface{}
+	}
+
+	tests := []struct {
+		name     string
+		target   []item
+		expected bool
+	}{
+		{
+			name: "duplicate pointees",
+			target: []item{
+				{Value: stringPtr("same")},
+				{Value: stringPtr("same")},
+			},
+			expected: false,
+		},
+		{
+			name: "distinct pointees",
+			target: []item{
+				{Value: stringPtr("first")},
+				{Value: stringPtr("second")},
+			},
+			expected: true,
+		},
+	}
+
+	validate := New()
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			errs := validate.Var(test.target, "unique=Value")
+			if test.expected && errs != nil {
+				t.Fatalf("unique=Value failed for distinct pointees: %v", errs)
+			}
+			if !test.expected && errs == nil {
+				t.Fatal("unique=Value accepted duplicate pointees hidden inside interfaces")
+			}
+		})
+	}
 }
 
 func TestUniqueValidationNilPtrSlice(t *testing.T) {
