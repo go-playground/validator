@@ -17854,13 +17854,22 @@ func TestFilePathAndDirPathTrailingSeparator(t *testing.T) {
 			t.Errorf("dirpath rejected a missing path ending in /: %v", err)
 		}
 
-		// Stat can still identify an existing file with a trailing separator.
+		file := filepath.Join("testdata", "a.go")
+		if _, err := os.Stat(file); err != nil {
+			t.Fatal(err)
+		}
+		// Windows may or may not resolve a file with a trailing separator.
+		// Only use the separator to classify the path when Stat fails.
 		for _, suffix := range []string{"/", "\\"} {
-			path := filepath.Join("testdata", "a.go") + suffix
-			if err := validate.Var(path, "dirpath"); err == nil {
-				t.Errorf("dirpath accepted the existing file %q", path)
+			path := file + suffix
+			_, statErr := os.Stat(path)
+			wantFile, wantDir := statErr == nil, statErr != nil
+			if got := validate.Var(path, "filepath") == nil; got != wantFile {
+				t.Errorf("filepath(%q) = %t, want %t (Stat error: %v)", path, got, wantFile, statErr)
 			}
-			Equal(t, validate.Var(path, "filepath"), nil)
+			if got := validate.Var(path, "dirpath") == nil; got != wantDir {
+				t.Errorf("dirpath(%q) = %t, want %t (Stat error: %v)", path, got, wantDir, statErr)
+			}
 		}
 	} else {
 		Equal(t, validate.Var(missing+"\\", "filepath"), nil)
