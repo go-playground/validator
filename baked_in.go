@@ -1980,17 +1980,18 @@ func isFilePath(fl FieldLevel) bool {
 	// It does not exist but may still be a valid filepath.
 	switch field.Kind() {
 	case reflect.String:
+		path := field.String()
 		// Every OS allows for whitespace, but none
 		// let you use a file with no filename (to my knowledge).
 		// Unless you're dealing with raw inodes, but I digress.
-		if strings.TrimSpace(field.String()) == "" {
+		if strings.TrimSpace(path) == "" {
 			return false
 		}
 		// We make sure it isn't a directory.
-		if strings.HasSuffix(field.String(), string(os.PathSeparator)) {
+		if os.IsPathSeparator(path[len(path)-1]) {
 			return false
 		}
-		if _, err = os.Stat(field.String()); err != nil {
+		if _, err = os.Stat(path); err != nil {
 			switch t := err.(type) {
 			case *fs.PathError:
 				if t.Err == syscall.EINVAL {
@@ -3097,59 +3098,33 @@ func isDir(fl FieldLevel) bool {
 
 // isDirPath is the validation function for validating if the current field's value is a valid directory.
 func isDirPath(fl FieldLevel) bool {
-	var exists bool
-	var err error
-
 	field := fl.Field()
-
-	// If it exists, it obviously is valid.
-	// This is done first to avoid code duplication and unnecessary additional logic.
-	if exists = isDir(fl); exists {
-		return true
+	if field.Kind() != reflect.String {
+		panic(fmt.Sprintf("Bad field type %s", field.Type()))
 	}
 
-	// It does not exist but may still be a valid path.
-	switch field.Kind() {
-	case reflect.String:
-		// Every OS allows for whitespace, but none
-		// let you use a dir with no name (to my knowledge).
-		// Unless you're dealing with raw inodes, but I digress.
-		if strings.TrimSpace(field.String()) == "" {
-			return false
-		}
-		if _, err = os.Stat(field.String()); err != nil {
-			switch t := err.(type) {
-			case *fs.PathError:
-				if t.Err == syscall.EINVAL {
-					// It's definitely an invalid character in the path.
-					return false
-				}
-				// It could be a permission error, a does-not-exist error, etc.
-				// Out-of-scope for this validation, though.
-				// Lastly, we make sure it is a directory.
-				if strings.HasSuffix(field.String(), string(os.PathSeparator)) {
-					return true
-				} else {
-					return false
-				}
-			default:
-				// Something went *seriously* wrong.
-				/*
-					Per https://pkg.go.dev/os#Stat:
-						"If there is an error, it will be of type *PathError."
-				*/
-				panic(err)
-			}
-		}
-		// We repeat the check here to make sure it is an explicit directory in case the above os.Stat didn't trigger an error.
-		if strings.HasSuffix(field.String(), string(os.PathSeparator)) {
-			return true
-		} else {
-			return false
-		}
+	path := field.String()
+	info, err := os.Stat(path)
+	if err == nil {
+		return info.IsDir()
 	}
 
-	panic(fmt.Sprintf("Bad field type %s", field.Type()))
+	if strings.TrimSpace(path) == "" {
+		return false
+	}
+
+	pathErr, ok := err.(*fs.PathError)
+	if !ok {
+		// os.Stat documents that all errors are of type *PathError.
+		panic(err)
+	}
+	if pathErr.Err == syscall.EINVAL {
+		// An invalid character makes the path invalid regardless of its suffix.
+		return false
+	}
+
+	// For missing or inaccessible paths, only a trailing separator signals a directory.
+	return os.IsPathSeparator(path[len(path)-1])
 }
 
 // isJSON is the validation function for validating if the current field's value is a valid json string.
