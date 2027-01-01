@@ -1027,6 +1027,26 @@ func RegisterDefaultTranslations(v *validator.Validate, trans ut.Translator) (er
 			override:    false,
 		},
 		{
+			tag:             "startswith",
+			translation:     "{0} doit commencer par '{1}'",
+			customTransFunc: translateWithParam,
+		},
+		{
+			tag:             "endswith",
+			translation:     "{0} doit se terminer par '{1}'",
+			customTransFunc: translateWithParam,
+		},
+		{
+			tag:             "startsnotwith",
+			translation:     "{0} ne doit pas commencer par '{1}'",
+			customTransFunc: translateWithParam,
+		},
+		{
+			tag:             "endsnotwith",
+			translation:     "{0} ne doit pas se terminer par '{1}'",
+			customTransFunc: translateWithParam,
+		},
+		{
 			tag:         "contains",
 			translation: "{0} doit contenir le texte '{1}'",
 			override:    false,
@@ -1327,5 +1347,14 @@ func translateFunc(ut ut.Translator, fe validator.FieldError) string {
 		return fe.(error).Error()
 	}
 
+	return t
+}
+
+func translateWithParam(ut ut.Translator, fe validator.FieldError) string {
+	t, err := ut.T(fe.Tag(), fe.Field(), fe.Param())
+	if err != nil {
+		log.Printf("warning: error translating FieldError: %#v", fe)
+		return fe.(error).Error()
+	}
 	return t
 }
