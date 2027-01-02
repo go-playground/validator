@@ -6339,6 +6339,30 @@ func TestBase32Validation(t *testing.T) {
 	AssertError(t, errs, "", "", "", "", "base32")
 }
 
+func TestBase64PaddingAndAlphabet(t *testing.T) {
+	validate := New()
+	for _, tc := range []struct {
+		input                 string
+		standard, url, rawURL bool
+	}{
+		{"ab+/", true, false, false},
+		{"ab-_", false, true, true},
+		{"abcd12", false, false, true},
+		{"abcd12==", true, true, false},
+		{"abcd12=3", false, false, false},
+		{"abcd1===", false, false, false},
+		{"ab==cd==", false, false, false},
+		{"ab\r\n", false, false, false},
+		{"abc\xff", false, false, false},
+	} {
+		t.Run(tc.input, func(t *testing.T) {
+			Equal(t, validate.Var(tc.input, "base64") == nil, tc.standard)
+			Equal(t, validate.Var(tc.input, "base64url") == nil, tc.url)
+			Equal(t, validate.Var(tc.input, "base64rawurl") == nil, tc.rawURL)
+		})
+	}
+}
+
 func TestBase64Validation(t *testing.T) {
 	validate := New()
 

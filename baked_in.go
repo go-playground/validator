@@ -698,7 +698,7 @@ func isDataURI(fl FieldLevel) bool {
 		return false
 	}
 
-	return base64Regex().MatchString(uri[1])
+	return validPaddedBase64(uri[1], '+', '/')
 }
 
 // hasMultiByteCharacter is the validation function for validating if the field's value has a multi byte character.
@@ -1638,17 +1638,39 @@ func isBase32(fl FieldLevel) bool {
 
 // isBase64 is the validation function for validating if the current field's value is a valid base 64.
 func isBase64(fl FieldLevel) bool {
-	return base64Regex().MatchString(fl.Field().String())
+	return validPaddedBase64(fl.Field().String(), '+', '/')
 }
 
 // isBase64URL is the validation function for validating if the current field's value is a valid base64 URL safe string.
 func isBase64URL(fl FieldLevel) bool {
-	return base64URLRegex().MatchString(fl.Field().String())
+	return validPaddedBase64(fl.Field().String(), '-', '_')
 }
 
 // isBase64RawURL is the validation function for validating if the current field's value is a valid base64 URL safe string without '=' padding.
 func isBase64RawURL(fl FieldLevel) bool {
-	return base64RawURLRegex().MatchString(fl.Field().String())
+	s := fl.Field().String()
+	return len(s) > 0 && len(s)%4 != 1 && hasBase64Alphabet(s, '-', '_')
+}
+
+func validPaddedBase64(s string, c62, c63 byte) bool {
+	if len(s) == 0 || len(s)%4 != 0 {
+		return false
+	}
+
+	// Only the last two positions may contain padding.
+	s = strings.TrimSuffix(s, "=")
+	s = strings.TrimSuffix(s, "=")
+	return hasBase64Alphabet(s, c62, c63)
+}
+
+func hasBase64Alphabet(s string, c62, c63 byte) bool {
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !('A' <= c && c <= 'Z' || 'a' <= c && c <= 'z' || '0' <= c && c <= '9' || c == c62 || c == c63) {
+			return false
+		}
+	}
+	return true
 }
 
 // isURI is the validation function for validating if the current field's value is a valid URI.

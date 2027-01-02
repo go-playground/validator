@@ -4,6 +4,7 @@ import (
 	"bytes"
 	sql "database/sql/driver"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -1211,6 +1212,25 @@ func BenchmarkBCP47Extensions(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
 				_ = v.Var(tag, "bcp47_strict_language_tag")
+			}
+		})
+	}
+}
+
+func BenchmarkBase64(b *testing.B) {
+	validate := New()
+	for _, tc := range []struct {
+		name, tag, value string
+	}{
+		{"Short", "base64", "dW5pY29ybg=="},
+		{"Payload", "base64", strings.Repeat("aBcD1234+/xy", 256)},
+		{"URL", "base64url", "b1MUaF3n-Q_3sL7PWPW1Rw=="},
+		{"RawURL", "base64rawurl", "b1MUaF3n-Q_3sL7PWPW1Rw"},
+		{"Invalid", "base64", "a==="},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			for b.Loop() {
+				_ = validate.Var(tc.value, tc.tag)
 			}
 		})
 	}
