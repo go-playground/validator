@@ -16017,6 +16017,8 @@ func TestLuhnChecksumValidation(t *testing.T) {
 		{"1", "luhn_checksum", false},
 		{-10, "luhn_checksum", false}, // negative ints are not allowed
 		{"abcdefghijklmnop", "luhn_checksum", false},
+		{"１０", "luhn_checksum", false},
+		{"00", "luhn_checksum", true},
 	}
 
 	validate := New()
