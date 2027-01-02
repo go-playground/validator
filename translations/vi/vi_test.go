@@ -1,6 +1,7 @@
 package vi
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -700,5 +701,46 @@ func TestTranslations(t *testing.T) {
 
 		NotEqual(t, fe, nil)
 		Equal(t, tt.expected, fe.Translate(trans))
+	}
+}
+
+func TestConditionalFieldTranslations(t *testing.T) {
+	vie := vietnamese.New()
+	trans, _ := ut.New(vie, vie).GetTranslator("vi")
+	validate := validator.New()
+	Equal(t, RegisterDefaultTranslations(validate, trans), nil)
+
+	type Form struct {
+		Trigger, Other, Missing, Empty string
+		RequiredIf                     string `validate:"required_if=Trigger yes"`
+		RequiredUnless                 string `validate:"required_unless=Trigger no"`
+		RequiredWith                   string `validate:"required_with=Trigger"`
+		RequiredWithAll                string `validate:"required_with_all=Trigger Other"`
+		RequiredWithout                string `validate:"required_without=Missing"`
+		RequiredWithoutAll             string `validate:"required_without_all=Missing Empty"`
+		ExcludedIf                     string `validate:"excluded_if=Trigger yes"`
+		ExcludedUnless                 string `validate:"excluded_unless=Trigger no"`
+		ExcludedWith                   string `validate:"excluded_with=Trigger"`
+		ExcludedWithAll                string `validate:"excluded_with_all=Trigger Other"`
+		ExcludedWithout                string `validate:"excluded_without=Missing"`
+		ExcludedWithoutAll             string `validate:"excluded_without_all=Missing Empty"`
+	}
+	form := Form{
+		Trigger: "yes", Other: "yes",
+		ExcludedIf:         "value",
+		ExcludedUnless:     "value",
+		ExcludedWith:       "value",
+		ExcludedWithAll:    "value",
+		ExcludedWithout:    "value",
+		ExcludedWithoutAll: "value",
+	}
+	errs := validate.Struct(form).(validator.ValidationErrors)
+	Equal(t, len(errs), 12)
+	for _, fe := range errs {
+		expected := fe.Field() + " không được bỏ trống"
+		if strings.HasPrefix(fe.Tag(), "excluded_") {
+			expected = fe.Field() + " phải để trống"
+		}
+		Equal(t, fe.Translate(trans), expected)
 	}
 }
